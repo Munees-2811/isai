@@ -1,98 +1,149 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import { BrandLogo, GradientButton } from '@/components/common';
+import { Colors, Radius, Spacing, Typography } from '@/constants';
+import { useAuth } from '@/hooks';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
+import React, { useEffect } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+export default function WelcomeScreen() {
+  const { user, isLoading } = useAuth();
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
+  useEffect(() => {
+    if (!isLoading && user) {
+      router.replace('/(tabs)/home');
+    }
+  }, [isLoading, user]);
+
+  if (isLoading) {
     return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
+      <View style={styles.loader}>
+        <ActivityIndicator size="large" color={Colors.purpleLight} />
+      </View>
     );
   }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
+    <View style={styles.root}>
+      <LinearGradient
+        colors={[
+          'rgba(60, 35, 105, 0.58)',
+          'rgba(20, 18, 30, 0.92)',
+          Colors.background,
+        ]}
+        style={StyleSheet.absoluteFill}
+      />
+      <SafeAreaView style={styles.safe}>
+        <Animated.View
+          entering={FadeInDown.duration(650)}
+          style={styles.topBrand}>
+          <BrandLogo size="md" showTagline />
+        </Animated.View>
 
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+        <View style={styles.bottom}>
+          <Animated.View entering={FadeInUp.delay(120).duration(650)}>
+            <View style={styles.pill}>
+              <View style={styles.pillDot} />
+              <Text style={styles.pillText}>Tamil • Hindi • Carnatic • Indie</Text>
+            </View>
+            <Text style={styles.headline}>
+              Feel every beat of{'\n'}
+              <Text style={styles.accent}>Indian music.</Text>
+            </Text>
+            <Text style={styles.subtitle}>
+              Discover music from licensed providers, play eligible tracks, and
+              keep your personal listening library together.
+            </Text>
+          </Animated.View>
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
+          <Animated.View
+            entering={FadeInUp.delay(240).duration(650)}
+            style={styles.actions}>
+            <GradientButton
+              label="Get Started Free"
+              variant="brand"
+              onPress={() => router.push('/(auth)/signup')}
+            />
+            <GradientButton
+              label="Log In"
+              variant="ghost"
+              onPress={() => router.push('/(auth)/login')}
+            />
+          </Animated.View>
+        </View>
       </SafeAreaView>
-    </ThemedView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
+    backgroundColor: Colors.background,
+  },
+  loader: {
+    flex: 1,
+    backgroundColor: Colors.background,
+    alignItems: 'center',
     justifyContent: 'center',
+  },
+  safe: {
+    flex: 1,
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.xxl,
+    paddingVertical: Spacing.xl,
+  },
+  topBrand: {
+    marginTop: Spacing.md,
+  },
+  bottom: {
+    gap: Spacing.xxl,
+    paddingBottom: Spacing.md,
+  },
+  pill: {
+    alignSelf: 'flex-start',
     flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
     alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
+    gap: Spacing.sm,
+    backgroundColor: Colors.purpleSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(139, 92, 246, 0.35)',
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs + 2,
+    borderRadius: Radius.full,
+    marginBottom: Spacing.lg,
   },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+  pillDot: {
+    width: 7,
+    height: 7,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.greenLight,
   },
-  title: {
-    textAlign: 'center',
+  pillText: {
+    color: Colors.textPrimary,
+    fontSize: Typography.size.xs,
+    fontWeight: Typography.weight.semibold,
+    letterSpacing: 0.4,
   },
-  code: {
-    textTransform: 'uppercase',
+  headline: {
+    color: Colors.textPrimary,
+    fontSize: 38,
+    fontWeight: Typography.weight.extrabold,
+    lineHeight: 44,
+    letterSpacing: -1,
+    marginBottom: Spacing.md,
   },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+  accent: {
+    color: Colors.greenLight,
+  },
+  subtitle: {
+    color: Colors.textSecondary,
+    fontSize: Typography.size.md,
+    lineHeight: 22,
+  },
+  actions: {
+    gap: Spacing.md,
   },
 });

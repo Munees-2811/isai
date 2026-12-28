@@ -10,8 +10,17 @@ interface ArtworkProps {
   iconSize?: number;
 }
 
-export function Artwork({ source, style, iconSize = 24 }: ArtworkProps) {
-  if (source) return <Image source={source} style={style as StyleProp<ImageStyle>} contentFit="cover" transition={150} />;
+export function Artwork({ source, style, iconSize = 22 }: ArtworkProps) {
+  if (source) {
+    return (
+      <Image
+        source={source}
+        style={style as StyleProp<ImageStyle>}
+        contentFit="cover"
+        transition={180}
+      />
+    );
+  }
   return (
     <View style={[styles.placeholder, style]}>
       <Ionicons name="musical-notes-outline" size={iconSize} color={Colors.textMuted} />

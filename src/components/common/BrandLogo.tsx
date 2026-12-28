@@ -9,13 +9,13 @@ interface BrandLogoProps {
 }
 
 export function BrandLogo({ size = 'md', showTagline = false }: BrandLogoProps) {
-  const iconSize = size === 'sm' ? 32 : size === 'lg' ? 64 : 44;
+  const iconSize = size === 'sm' ? 32 : size === 'lg' ? 56 : 42;
   const titleSize =
     size === 'sm'
-      ? Typography.size.xl
+      ? Typography.size.lg
       : size === 'lg'
-        ? Typography.size.display + 6
-        : Typography.size.xxl + 2;
+        ? 30
+        : Typography.size.xxl;
 
   return (
     <View style={styles.container}>
@@ -48,25 +48,25 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
+    gap: Spacing.sm + 4,
   },
   iconWrap: {
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: Colors.borderStrong,
-    backgroundColor: Colors.surface,
+    borderColor: Colors.border,
+    backgroundColor: Colors.card,
     borderRadius: Radius.md,
   },
   title: {
     color: Colors.textPrimary,
-    fontWeight: Typography.weight.extrabold,
-    letterSpacing: 3,
+    fontFamily: Typography.font.extrabold,
+    letterSpacing: 2.5,
   },
   tagline: {
-    color: Colors.purpleLight,
-    fontSize: Typography.size.xs,
-    fontWeight: Typography.weight.semibold,
-    letterSpacing: 1.5,
+    color: Colors.accent,
+    fontFamily: Typography.font.semibold,
+    fontSize: 11,
+    letterSpacing: 1.4,
     textTransform: 'uppercase',
     marginTop: -2,
   },

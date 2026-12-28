@@ -20,7 +20,7 @@ interface PlaylistCardProps {
 
 export function PlaylistCard({
   playlist,
-  width = 164,
+  width = 156,
   onPress,
 }: PlaylistCardProps) {
   const scale = useSharedValue(1);
@@ -33,10 +33,10 @@ export function PlaylistCard({
     <AnimatedPressable
       onPress={onPress}
       onPressIn={() => {
-        scale.value = withSpring(0.96, { damping: 16, stiffness: 300 });
+        scale.set(withSpring(0.96, { damping: 16, stiffness: 300 }));
       }}
       onPressOut={() => {
-        scale.value = withSpring(1, { damping: 16, stiffness: 300 });
+        scale.set(withSpring(1, { damping: 16, stiffness: 300 }));
       }}
       style={[styles.card, { width }, animatedStyle]}>
       <View style={[styles.artWrap, { width, height: width }]}>
@@ -46,12 +46,13 @@ export function PlaylistCard({
           contentFit="cover"
           transition={200}
         />
-        <View
-          style={[
-            styles.playBadge,
-            { backgroundColor: Colors.green },
-          ]}>
-          <Ionicons name="play" size={16} color={Colors.textInverse} />
+        <View style={styles.playBadge}>
+          <Ionicons
+            name="play"
+            size={15}
+            color={Colors.textInverse}
+            style={{ marginLeft: 2 }}
+          />
         </View>
       </View>
       <Text style={styles.title} numberOfLines={1}>
@@ -71,7 +72,7 @@ const styles = StyleSheet.create({
   artWrap: {
     borderRadius: Radius.lg,
     overflow: 'hidden',
-    backgroundColor: Colors.surfaceElevated,
+    backgroundColor: Colors.card,
     borderWidth: 1,
     borderColor: Colors.border,
   },
@@ -81,28 +82,24 @@ const styles = StyleSheet.create({
   },
   playBadge: {
     position: 'absolute',
-    right: Spacing.sm + 2,
-    bottom: Spacing.sm + 2,
+    right: Spacing.sm,
+    bottom: Spacing.sm,
     width: 34,
     height: 34,
     borderRadius: Radius.full,
+    backgroundColor: Colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingLeft: 2,
-    shadowColor: '#000',
-    shadowOpacity: 0.45,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
   },
   title: {
     color: Colors.textPrimary,
-    fontSize: Typography.size.md,
-    fontWeight: Typography.weight.bold,
+    fontFamily: Typography.font.semibold,
+    fontSize: 14.5,
   },
   subtitle: {
     color: Colors.textSecondary,
-    fontSize: Typography.size.xs + 1,
+    fontFamily: Typography.font.regular,
+    fontSize: Typography.size.xs,
     lineHeight: 16,
   },
 });

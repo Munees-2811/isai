@@ -1,6 +1,6 @@
 import { GradientButton, TextInputField } from '@/components/common';
 import { ScreenContainer } from '@/components/layout';
-import { Colors, Radius, Spacing, Typography } from '@/constants';
+import { Colors, Layout, Radius, Spacing, Typography } from '@/constants';
 import { useAuth } from '@/hooks';
 import { supabase, updateAccountPassword } from '@/services/supabase';
 import { Ionicons } from '@expo/vector-icons';
@@ -56,21 +56,55 @@ export default function ResetPasswordScreen() {
   };
 
   return (
-    <ScreenContainer glowColor="rgba(139, 92, 246, 0.24)" edges={['top', 'bottom']}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <Pressable onPress={() => router.replace('/(auth)/login')} hitSlop={10} style={styles.backBtn}>
-            <Ionicons name="chevron-back" size={24} color={Colors.textPrimary} />
+    <ScreenContainer edges={['top', 'bottom']}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled">
+          <Pressable
+            onPress={() => router.replace('/(auth)/login')}
+            hitSlop={10}
+            style={styles.backBtn}
+            accessibilityLabel="Go back">
+            <Ionicons name="chevron-back" size={22} color={Colors.textPrimary} />
           </Pressable>
           <Text style={styles.title}>Choose a new password</Text>
-          <Text style={styles.subtitle}>Use at least 8 characters to secure your account.</Text>
+          <Text style={styles.subtitle}>
+            Use at least 8 characters to secure your account.
+          </Text>
           <View style={styles.form}>
-            <TextInputField label="New password" icon="lock-closed-outline" placeholder="At least 8 characters" isPassword value={password} onChangeText={setPassword} />
-            <TextInputField label="Confirm new password" icon="lock-closed-outline" placeholder="Re-enter your password" isPassword value={confirmPassword} onChangeText={setConfirmPassword} />
+            <TextInputField
+              label="New password"
+              icon="lock-closed-outline"
+              placeholder="At least 8 characters"
+              isPassword
+              value={password}
+              onChangeText={setPassword}
+            />
+            <TextInputField
+              label="Confirm new password"
+              icon="lock-closed-outline"
+              placeholder="Re-enter your password"
+              isPassword
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+            />
             {error ? <Text style={styles.errorBanner}>{error}</Text> : null}
             {message ? <Text style={styles.successBanner}>{message}</Text> : null}
-            <GradientButton label="Update Password" variant="purple" loading={loading} onPress={handleUpdate} />
-            {message ? <GradientButton label="Go to Login" variant="ghost" onPress={() => router.replace('/(auth)/login')} /> : null}
+            <GradientButton
+              label="Update Password"
+              loading={loading}
+              onPress={handleUpdate}
+            />
+            {message ? (
+              <GradientButton
+                label="Go to Login"
+                variant="ghost"
+                onPress={() => router.replace('/(auth)/login')}
+              />
+            ) : null}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -79,11 +113,54 @@ export default function ResetPasswordScreen() {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flexGrow: 1, paddingHorizontal: Spacing.xxl, paddingBottom: Spacing.xxl },
-  backBtn: { width: 40, height: 40, borderRadius: Radius.full, backgroundColor: Colors.surfaceElevated, alignItems: 'center', justifyContent: 'center', marginTop: Spacing.sm, marginBottom: Spacing.xl },
-  title: { color: Colors.textPrimary, fontSize: Typography.size.display, fontWeight: Typography.weight.extrabold, letterSpacing: -0.6, marginBottom: Spacing.sm },
-  subtitle: { color: Colors.textSecondary, fontSize: Typography.size.md, lineHeight: 22, marginBottom: Spacing.xxl },
-  form: { gap: Spacing.lg },
-  errorBanner: { color: Colors.error, backgroundColor: Colors.errorSoft, borderRadius: Radius.md, padding: Spacing.md, fontSize: Typography.size.sm },
-  successBanner: { color: Colors.greenLight, backgroundColor: Colors.greenSoft, borderRadius: Radius.md, padding: Spacing.md, fontSize: Typography.size.sm },
+  scroll: {
+    flexGrow: 1,
+    paddingHorizontal: Layout.screenPadding,
+    paddingBottom: Spacing.xl,
+  },
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.card,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: Spacing.sm,
+    marginBottom: Spacing.xl,
+  },
+  title: {
+    color: Colors.textPrimary,
+    fontFamily: Typography.font.extrabold,
+    fontSize: Typography.size.display,
+    letterSpacing: -0.5,
+    marginBottom: Spacing.sm,
+  },
+  subtitle: {
+    color: Colors.textSecondary,
+    fontFamily: Typography.font.regular,
+    fontSize: Typography.size.md,
+    lineHeight: 22,
+    marginBottom: Spacing.xl,
+  },
+  form: {
+    gap: Spacing.md,
+  },
+  errorBanner: {
+    color: Colors.error,
+    fontFamily: Typography.font.medium,
+    backgroundColor: Colors.errorSoft,
+    borderRadius: Radius.md,
+    padding: Spacing.md,
+    fontSize: Typography.size.sm,
+  },
+  successBanner: {
+    color: Colors.success,
+    fontFamily: Typography.font.medium,
+    backgroundColor: Colors.successSoft,
+    borderRadius: Radius.md,
+    padding: Spacing.md,
+    fontSize: Typography.size.sm,
+  },
 });

@@ -94,10 +94,38 @@ export const audiusProvider: MusicProvider = {
       popularity: row.total_play_count ?? row.favorite_count, songs: (row.tracks ?? []).map((track) => toSong(track, options)),
     }));
   },
-  async getPopularArtists(limit = 12) {
-    const params = new URLSearchParams({ app_name: 'ISAI', limit: String(limit) });
-    const result = await requestJson<AudiusEnvelope<AudiusUser[]>>(`${API}/users/top?${params}`);
-    return (result.data ?? []).map(toArtist);
+  async getPopularArtists(limit = 12, language) {
+    if (!language) {
+      const params = new URLSearchParams({ app_name: 'ISAI', limit: String(limit) });
+      const result = await requestJson<AudiusEnvelope<AudiusUser[]>>(`${API}/users/top?${params}`);
+      return (result.data ?? []).map(toArtist);
+    }
+    const [usersResult, tracksResult] = await Promise.all([
+      requestJson<AudiusEnvelope<AudiusUser[]>>(`${API}/users/search?${baseParams(language, { limit: 25 })}`).catch(() => ({ data: [] as AudiusUser[] })),
+      requestJson<AudiusEnvelope<AudiusTrack[]>>(`${API}/tracks/search?${baseParams(language, { limit: 40 })}`).catch(() => ({ data: [] as AudiusTrack[] })),
+    ]);
+    const byId = new Map<string, CatalogArtist>();
+    for (const user of usersResult.data ?? []) {
+      const artist = toArtist(user);
+      byId.set(artist.id, artist);
+    }
+    for (const track of tracksResult.data ?? []) {
+      const user = track.user;
+      if (!user?.id || byId.has(`audius:${user.id}`)) continue;
+      byId.set(`audius:${user.id}`, {
+        id: `audius:${user.id}`,
+        provider: 'audius',
+        providerId: user.id,
+        name: user.name ?? user.handle ?? 'Unknown artist',
+        artworkUrl: user.profile_picture?.['480x480'] ?? user.profile_picture?.['150x150'],
+        externalUrl: user.handle ? `https://audius.co/${user.handle}` : undefined,
+        genres: track.genre ? [track.genre] : [],
+        popularity: track.play_count ?? 0,
+      });
+    }
+    return [...byId.values()]
+      .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0))
+      .slice(0, limit);
   },
   async getTrendingSongs(limit = 24, genre?: string) {
     const params = new URLSearchParams({ app_name: 'ISAI', limit: String(limit), time: 'week' });

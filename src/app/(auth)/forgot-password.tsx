@@ -1,6 +1,6 @@
 import { GradientButton, TextInputField } from '@/components/common';
 import { ScreenContainer } from '@/components/layout';
-import { Colors, Radius, Spacing, Typography } from '@/constants';
+import { Colors, Layout, Radius, Spacing, Typography } from '@/constants';
 import { requestPasswordReset } from '@/services/supabase';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -49,7 +49,7 @@ export default function ForgotPasswordScreen() {
   };
 
   return (
-    <ScreenContainer glowColor="rgba(139, 92, 246, 0.24)" edges={['top', 'bottom']}>
+    <ScreenContainer edges={['top', 'bottom']}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -59,8 +59,9 @@ export default function ForgotPasswordScreen() {
           <Pressable
             onPress={() => router.back()}
             hitSlop={10}
-            style={styles.backBtn}>
-            <Ionicons name="chevron-back" size={24} color={Colors.textPrimary} />
+            style={styles.backBtn}
+            accessibilityLabel="Go back">
+            <Ionicons name="chevron-back" size={22} color={Colors.textPrimary} />
           </Pressable>
 
           <Text style={styles.title}>Reset password</Text>
@@ -86,7 +87,6 @@ export default function ForgotPasswordScreen() {
 
             <GradientButton
               label="Send Reset Link"
-              variant="purple"
               loading={loading}
               onPress={handleReset}
             />
@@ -100,14 +100,16 @@ export default function ForgotPasswordScreen() {
 const styles = StyleSheet.create({
   scroll: {
     flexGrow: 1,
-    paddingHorizontal: Spacing.xxl,
-    paddingBottom: Spacing.xxl,
+    paddingHorizontal: Layout.screenPadding,
+    paddingBottom: Spacing.xl,
   },
   backBtn: {
     width: 40,
     height: 40,
     borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceElevated,
+    backgroundColor: Colors.card,
+    borderWidth: 1,
+    borderColor: Colors.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: Spacing.sm,
@@ -115,30 +117,33 @@ const styles = StyleSheet.create({
   },
   title: {
     color: Colors.textPrimary,
+    fontFamily: Typography.font.extrabold,
     fontSize: Typography.size.display,
-    fontWeight: Typography.weight.extrabold,
-    letterSpacing: -0.6,
+    letterSpacing: -0.5,
     marginBottom: Spacing.sm,
   },
   subtitle: {
     color: Colors.textSecondary,
+    fontFamily: Typography.font.regular,
     fontSize: Typography.size.md,
     lineHeight: 22,
-    marginBottom: Spacing.xxl,
+    marginBottom: Spacing.xl,
   },
   form: {
-    gap: Spacing.lg,
+    gap: Spacing.md,
   },
   errorBanner: {
     color: Colors.error,
+    fontFamily: Typography.font.medium,
     backgroundColor: Colors.errorSoft,
     borderRadius: Radius.md,
     padding: Spacing.md,
     fontSize: Typography.size.sm,
   },
   successBanner: {
-    color: Colors.greenLight,
-    backgroundColor: Colors.greenSoft,
+    color: Colors.success,
+    fontFamily: Typography.font.medium,
+    backgroundColor: Colors.successSoft,
     borderRadius: Radius.md,
     padding: Spacing.md,
     fontSize: Typography.size.sm,

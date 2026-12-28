@@ -15,9 +15,14 @@ export function SectionHeader({
 }: SectionHeaderProps) {
   return (
     <View style={styles.row}>
-      <Text style={styles.title}>{title}</Text>
+      <Text style={styles.title} numberOfLines={1}>
+        {title}
+      </Text>
       {actionLabel && onActionPress ? (
-        <Pressable onPress={onActionPress} hitSlop={8}>
+        <Pressable
+          onPress={onActionPress}
+          hitSlop={10}
+          style={({ pressed }) => [pressed && { opacity: 0.7 }]}>
           <Text style={styles.action}>{actionLabel}</Text>
         </Pressable>
       ) : null}
@@ -30,17 +35,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: Spacing.md,
+    gap: Spacing.md,
+    marginBottom: Spacing.sm + 4,
   },
   title: {
+    flex: 1,
     color: Colors.textPrimary,
+    fontFamily: Typography.font.bold,
     fontSize: Typography.size.xl,
-    fontWeight: Typography.weight.bold,
+    lineHeight: 26,
     letterSpacing: -0.3,
   },
   action: {
-    color: Colors.greenLight,
+    color: Colors.accent,
+    fontFamily: Typography.font.semibold,
     fontSize: Typography.size.sm,
-    fontWeight: Typography.weight.semibold,
   },
 });

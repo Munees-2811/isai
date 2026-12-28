@@ -141,10 +141,10 @@ export async function getCataloguePlaylist(providerId: MusicProvider['id'], id: 
 
 export const musicProviders = providers.map(({ id }) => id);
 
-export async function getPopularArtists(limit = 12) {
+export async function getPopularArtists(limit = 12, language?: MusicLanguage) {
   const source = audiusProvider.getPopularArtists;
   if (!source) return [];
-  return source(limit);
+  return source(limit, language);
 }
 
 export async function getTrendingAudiusSongs(limit = 24) {
@@ -155,15 +155,21 @@ export async function getTrendingAudiusSongs(limit = 24) {
 
 export async function getAudiusTrendingSongsForLanguage(language: MusicLanguage, limit = 12, genre?: string) {
   const [trending, languageMatches] = await Promise.all([
-    audiusProvider.getTrendingSongs?.(100, genre) ?? Promise.resolve([]),
-    audiusProvider.searchSongs('music', { language, genre, limit: 100 }),
+    audiusProvider.getTrendingSongs?.(100, genre).catch(() => []) ?? Promise.resolve([]),
+    audiusProvider.searchSongs('', { language, genre, limit: 50 }),
   ]);
-  const matchingIds = new Set(languageMatches.map((song) => song.id));
-  return trending.filter((song) => matchingIds.has(song.id)).slice(0, limit);
+  const playableMatches = languageMatches.filter((song) => song.isPlayable && Boolean(song.playableAudioUrl));
+  const matchingIds = new Set(playableMatches.map((song) => song.id));
+  const inGlobalTrending = trending.filter((song) => matchingIds.has(song.id));
+  const seen = new Set(inGlobalTrending.map((song) => song.id));
+  const topLanguageTracks = [...playableMatches]
+    .filter((song) => !seen.has(song.id))
+    .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
+  return [...inGlobalTrending, ...topLanguageTracks].slice(0, limit);
 }
 
-export async function getAudiusRecommendationsForLanguage(language: MusicLanguage, limit = 12, genre?: string, offset = 24) {
-  const songs = await audiusProvider.searchSongs('music', { language, genre, limit, offset });
+export async function getAudiusRecommendationsForLanguage(language: MusicLanguage, limit = 12, genre?: string, offset = 0) {
+  const songs = await audiusProvider.searchSongs('', { language, genre, limit, offset });
   return songs.filter((song) => song.isPlayable && Boolean(song.playableAudioUrl));
 }
 

@@ -4,7 +4,6 @@ import { Colors, Layout, Radius, Spacing, Typography } from '@/constants';
 import { useAuth, usePlayer } from '@/hooks';
 import { ISAI_LANGUAGES } from '@/services/music';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
@@ -14,7 +13,7 @@ const LANGUAGES = ISAI_LANGUAGES;
 
 export default function ProfileScreen() {
   const { user, isSupabaseReady, signOut, updateProfile } = useAuth();
-  const { likedTrackIds } = usePlayer();
+  const { likedTrackIds, queue } = usePlayer();
   const [selectedLanguage, setSelectedLanguage] = useState(
     user?.preferredLanguage ?? 'Tamil'
   );
@@ -23,6 +22,7 @@ export default function ProfileScreen() {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
 
   const initials = (user?.displayName ?? 'I')
     .split(' ')
@@ -42,6 +42,7 @@ export default function ProfileScreen() {
 
   const handleSaveProfile = async () => {
     setError('');
+    setSuccessMsg('');
     if (displayName.trim().length < 2 || displayName.trim().length > 60) {
       setError('Your name must be between 2 and 60 characters.');
       return;
@@ -52,18 +53,28 @@ export default function ProfileScreen() {
     }
     setSaving(true);
     try {
-      const result = await updateProfile({ displayName, avatarUrl, preferredLanguage: selectedLanguage });
-      if (!result.success) setError(result.error ?? 'Could not save your profile.');
-      else setEditing(false);
+      const result = await updateProfile({
+        displayName,
+        avatarUrl,
+        preferredLanguage: selectedLanguage,
+      });
+      if (!result.success) {
+        setError(result.error ?? 'Could not save your profile.');
+      } else {
+        setEditing(false);
+        setSuccessMsg('Profile updated.');
+      }
     } catch {
-      setError('Unable to reach ISAI right now. Check your connection and try again.');
+      setError(
+        'Unable to reach ISAI right now. Check your connection and try again.'
+      );
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <ScreenContainer glowColor="rgba(139, 92, 246, 0.28)">
+    <ScreenContainer>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}>
@@ -71,73 +82,159 @@ export default function ProfileScreen() {
 
         {/* Listener Identity Card */}
         <View style={styles.profileCard}>
-          {user?.avatarUrl ? (
-            <Image source={{ uri: user.avatarUrl }} style={styles.avatar} contentFit="cover" />
-          ) : <LinearGradient
-            colors={[Colors.purple, Colors.green]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.avatar}>
-            <Text style={styles.avatarText}>{initials}</Text>
-          </LinearGradient>}
-          <View style={styles.profileInfo}>
-            <Text style={styles.name}>{user?.displayName ?? 'ISAI Listener'}</Text>
-            <Text style={styles.email}>{user?.email ?? 'listener@isai.music'}</Text>
+          <View style={styles.avatar}>
+            {user?.avatarUrl ? (
+              <Image
+                source={{ uri: user.avatarUrl }}
+                style={styles.avatarImg}
+                contentFit="cover"
+              />
+            ) : (
+              <Text style={styles.avatarText}>{initials}</Text>
+            )}
           </View>
-          <Pressable onPress={() => setEditing((value) => !value)} hitSlop={8} style={styles.editButton}>
-            <Ionicons name={editing ? 'close' : 'create-outline'} size={21} color={Colors.textPrimary} />
+          <View style={styles.profileInfo}>
+            <Text style={styles.name} numberOfLines={1}>
+              {user?.displayName ?? 'ISAI Listener'}
+            </Text>
+            <Text style={styles.email} numberOfLines={1}>
+              {user?.email ?? 'listener@isai.music'}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => {
+              setSuccessMsg('');
+              setError('');
+              setEditing((value) => !value);
+            }}
+            hitSlop={8}
+            style={styles.editButton}
+            accessibilityLabel={editing ? 'Cancel edit' : 'Edit profile'}>
+            <Ionicons
+              name={editing ? 'close' : 'create-outline'}
+              size={20}
+              color={Colors.textPrimary}
+            />
           </Pressable>
         </View>
 
         {editing ? (
           <View style={styles.editCard}>
-            <TextInputField label="Display name" icon="person-outline" value={displayName} onChangeText={setDisplayName} placeholder="Your name" autoCapitalize="words" />
-            <TextInputField label="Profile picture URL" icon="image-outline" value={avatarUrl} onChangeText={setAvatarUrl} placeholder="https://..." autoCapitalize="none" autoCorrect={false} keyboardType="url" />
-            <Text style={styles.sectionTitle}>Preferred language</Text>
-            <View style={styles.chipsWrap}>
-              {LANGUAGES.map((lang) => {
-                const active = selectedLanguage === lang;
-                return <Pressable key={lang} onPress={() => setSelectedLanguage(lang)} style={[styles.chip, active && styles.chipActive]}><Text style={[styles.chipText, active && styles.chipTextActive]}>{lang}</Text></Pressable>;
-              })}
+            <TextInputField
+              label="Display name"
+              icon="person-outline"
+              value={displayName}
+              onChangeText={setDisplayName}
+              placeholder="Your name"
+              autoCapitalize="words"
+            />
+            <TextInputField
+              label="Profile picture URL"
+              icon="image-outline"
+              value={avatarUrl}
+              onChangeText={setAvatarUrl}
+              placeholder="https://..."
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+            />
+            <View style={styles.langBlock}>
+              <Text style={styles.subLabel}>Preferred language</Text>
+              <View style={styles.chipsWrap}>
+                {LANGUAGES.map((lang) => {
+                  const active = selectedLanguage === lang;
+                  return (
+                    <Pressable
+                      key={lang}
+                      onPress={() => setSelectedLanguage(lang)}
+                      style={[styles.chip, active && styles.chipActive]}>
+                      <Text
+                        style={[
+                          styles.chipText,
+                          active && styles.chipTextActive,
+                        ]}>
+                        {lang}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
             {error ? <Text style={styles.errorText}>{error}</Text> : null}
-            <GradientButton label="Save Profile" variant="green" loading={saving} onPress={handleSaveProfile} />
+            <GradientButton
+              label="Save Profile"
+              loading={saving}
+              onPress={handleSaveProfile}
+            />
           </View>
         ) : null}
 
-        {/* Listener Stats */}
+        {successMsg ? (
+          <Text style={styles.successText}>{successMsg}</Text>
+        ) : null}
+        {error && !editing ? (
+          <Text style={styles.errorText}>{error}</Text>
+        ) : null}
+
+        {/* Listening Stats */}
         <View style={styles.statsRow}>
           <View style={styles.statCard}>
             <Text style={styles.statValue}>{likedTrackIds.length}</Text>
             <Text style={styles.statLabel}>Liked Songs</Text>
           </View>
           <View style={styles.statCard}>
-            <Text style={styles.statValue}>{selectedLanguage}</Text>
-            <Text style={styles.statLabel}>Top Language</Text>
+            <Text style={styles.statValue}>{queue.length}</Text>
+            <Text style={styles.statLabel}>In Queue</Text>
+          </View>
+          <View style={styles.statCard}>
+            <Text style={styles.statValue} numberOfLines={1}>
+              {selectedLanguage}
+            </Text>
+            <Text style={styles.statLabel}>Language</Text>
           </View>
         </View>
 
-        {error && !editing ? <Text style={styles.errorText}>{error}</Text> : null}
-
-        {/* Backend Status */}
-        <View style={styles.statusCard}>
-          <Ionicons
-            name={isSupabaseReady ? 'cloud-done' : 'cloud-outline'}
-            size={20}
-            color={isSupabaseReady ? Colors.greenLight : Colors.purpleLight}
-          />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.statusTitle}>
-              {isSupabaseReady ? 'Supabase Connected' : 'Supabase Not Configured'}
-            </Text>
-            <Text style={styles.statusSubtitle}>
-              {isSupabaseReady
-                ? 'Your account syncs securely with Supabase.'
-                : 'Add EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env to enable live sync.'}
-            </Text>
+        {/* Account Settings */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Account Settings</Text>
+          <View style={styles.settingsCard}>
+            <SettingsRow
+              icon="person-outline"
+              label="Edit profile"
+              value={user?.displayName ?? 'Listener'}
+              onPress={() => setEditing(true)}
+            />
+            <View style={styles.divider} />
+            <SettingsRow
+              icon="language-outline"
+              label="Preferred language"
+              value={selectedLanguage}
+              onPress={() => setEditing(true)}
+            />
+            <View style={styles.divider} />
+            <SettingsRow
+              icon={isSupabaseReady ? 'cloud-done-outline' : 'cloud-offline-outline'}
+              label="Cloud sync"
+              value={isSupabaseReady ? 'Connected' : 'Offline'}
+              valueColor={isSupabaseReady ? Colors.success : Colors.textMuted}
+            />
           </View>
         </View>
 
+        {/* Theme Settings */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Appearance</Text>
+          <View style={styles.settingsCard}>
+            <SettingsRow
+              icon="moon-outline"
+              label="Theme"
+              value="Cinematic Dark"
+              valueColor={Colors.accent}
+            />
+          </View>
+        </View>
+
+        {/* Logout */}
         <GradientButton
           label="Sign Out"
           variant="ghost"
@@ -148,100 +245,127 @@ export default function ProfileScreen() {
   );
 }
 
+function SettingsRow({
+  icon,
+  label,
+  value,
+  valueColor = Colors.textSecondary,
+  onPress,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  value: string;
+  valueColor?: string;
+  onPress?: () => void;
+}) {
+  const content = (
+    <View style={styles.settingsRow}>
+      <Ionicons name={icon} size={20} color={Colors.textSecondary} />
+      <Text style={styles.settingsLabel}>{label}</Text>
+      <Text style={[styles.settingsValue, { color: valueColor }]} numberOfLines={1}>
+        {value}
+      </Text>
+      {onPress ? (
+        <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
+      ) : null}
+    </View>
+  );
+  if (onPress) {
+    return (
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [pressed && { opacity: 0.7 }]}>
+        {content}
+      </Pressable>
+    );
+  }
+  return content;
+}
+
 const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: Layout.screenPadding,
     paddingTop: Spacing.md,
-    paddingBottom: Layout.miniPlayerHeight + Spacing.xxxl + 18,
-    gap: Spacing.xxl,
+    paddingBottom: Layout.miniPlayerHeight + Spacing.xxl + 28,
+    gap: Spacing.xl,
   },
   title: {
     color: Colors.textPrimary,
+    fontFamily: Typography.font.extrabold,
     fontSize: Typography.size.display,
-    fontWeight: Typography.weight.extrabold,
-    letterSpacing: -0.6,
+    lineHeight: 34,
+    letterSpacing: -0.5,
   },
   profileCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.lg,
-    padding: Spacing.lg,
-    borderRadius: Radius.xl,
-    backgroundColor: Colors.surfaceElevated,
+    gap: Spacing.md,
+    padding: Spacing.md,
+    borderRadius: Radius.lg,
+    backgroundColor: Colors.card,
     borderWidth: 1,
     borderColor: Colors.border,
   },
   avatar: {
-    width: 68,
-    height: 68,
+    width: 60,
+    height: 60,
     borderRadius: Radius.full,
+    backgroundColor: Colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  avatarImg: {
+    width: '100%',
+    height: '100%',
+  },
   avatarText: {
-    color: Colors.textPrimary,
-    fontSize: Typography.size.xxl,
-    fontWeight: Typography.weight.extrabold,
+    color: Colors.accent,
+    fontFamily: Typography.font.bold,
+    fontSize: Typography.size.xl,
   },
   profileInfo: {
     flex: 1,
     gap: 2,
+    minWidth: 0,
+  },
+  name: {
+    color: Colors.textPrimary,
+    fontFamily: Typography.font.bold,
+    fontSize: Typography.size.lg,
+  },
+  email: {
+    color: Colors.textSecondary,
+    fontFamily: Typography.font.regular,
+    fontSize: Typography.size.sm,
   },
   editButton: {
-    width: 42,
-    height: 42,
+    width: 40,
+    height: 40,
     borderRadius: Radius.full,
-    backgroundColor: Colors.surface,
+    backgroundColor: Colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: Colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   editCard: {
-    gap: Spacing.lg,
-    padding: Spacing.lg,
+    gap: Spacing.md,
+    padding: Spacing.md,
     borderRadius: Radius.lg,
-    backgroundColor: Colors.surfaceElevated,
+    backgroundColor: Colors.card,
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  errorText: { color: Colors.error, fontSize: Typography.size.sm },
-  name: {
-    color: Colors.textPrimary,
-    fontSize: Typography.size.xl,
-    fontWeight: Typography.weight.bold,
+  langBlock: {
+    gap: Spacing.sm,
   },
-  email: {
+  subLabel: {
     color: Colors.textSecondary,
+    fontFamily: Typography.font.medium,
     fontSize: Typography.size.sm,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    gap: Spacing.md,
-  },
-  statCard: {
-    flex: 1,
-    padding: Spacing.lg,
-    borderRadius: Radius.lg,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    gap: 4,
-  },
-  statValue: {
-    color: Colors.greenLight,
-    fontSize: Typography.size.xl,
-    fontWeight: Typography.weight.extrabold,
-  },
-  statLabel: {
-    color: Colors.textSecondary,
-    fontSize: Typography.size.xs + 1,
-  },
-  section: {
-    gap: Spacing.md,
-  },
-  sectionTitle: {
-    color: Colors.textPrimary,
-    fontSize: Typography.size.lg,
-    fontWeight: Typography.weight.bold,
   },
   chipsWrap: {
     flexDirection: 'row',
@@ -249,44 +373,95 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   chip: {
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm + 2,
+    height: 36,
+    paddingHorizontal: Spacing.md,
     borderRadius: Radius.full,
     backgroundColor: Colors.surfaceElevated,
     borderWidth: 1,
     borderColor: Colors.border,
+    justifyContent: 'center',
   },
   chipActive: {
-    backgroundColor: Colors.purpleSoft,
-    borderColor: Colors.purple,
+    backgroundColor: Colors.accent,
+    borderColor: Colors.accent,
   },
   chipText: {
     color: Colors.textSecondary,
-    fontSize: Typography.size.sm,
-    fontWeight: Typography.weight.semibold,
+    fontFamily: Typography.font.semibold,
+    fontSize: Typography.size.xs,
   },
   chipTextActive: {
-    color: Colors.textPrimary,
+    color: Colors.textInverse,
   },
-  statusCard: {
+  errorText: {
+    color: Colors.error,
+    fontFamily: Typography.font.medium,
+    fontSize: Typography.size.sm,
+  },
+  successText: {
+    color: Colors.success,
+    fontFamily: Typography.font.medium,
+    fontSize: Typography.size.sm,
+  },
+  statsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    padding: Spacing.lg,
+    gap: Spacing.sm + 4,
+  },
+  statCard: {
+    flex: 1,
+    padding: Spacing.md,
     borderRadius: Radius.lg,
-    backgroundColor: Colors.surface,
+    backgroundColor: Colors.card,
     borderWidth: 1,
     borderColor: Colors.border,
+    gap: 4,
   },
-  statusTitle: {
-    color: Colors.textPrimary,
-    fontSize: Typography.size.md,
-    fontWeight: Typography.weight.bold,
+  statValue: {
+    color: Colors.accent,
+    fontFamily: Typography.font.extrabold,
+    fontSize: Typography.size.lg,
   },
-  statusSubtitle: {
+  statLabel: {
     color: Colors.textSecondary,
-    fontSize: Typography.size.xs + 1,
-    lineHeight: 18,
-    marginTop: 2,
+    fontFamily: Typography.font.regular,
+    fontSize: Typography.size.xs,
+  },
+  section: {
+    gap: Spacing.sm + 4,
+  },
+  sectionTitle: {
+    color: Colors.textPrimary,
+    fontFamily: Typography.font.bold,
+    fontSize: Typography.size.xl,
+  },
+  settingsCard: {
+    borderRadius: Radius.lg,
+    backgroundColor: Colors.card,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    overflow: 'hidden',
+  },
+  settingsRow: {
+    height: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.md,
+    gap: Spacing.sm + 4,
+  },
+  settingsLabel: {
+    flex: 1,
+    color: Colors.textPrimary,
+    fontFamily: Typography.font.medium,
+    fontSize: Typography.size.md,
+  },
+  settingsValue: {
+    fontFamily: Typography.font.medium,
+    fontSize: Typography.size.sm,
+    maxWidth: 130,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.border,
+    marginLeft: Spacing.md + 32,
   },
 });

@@ -101,7 +101,7 @@ export interface MusicProvider {
   searchArtists(query: string, options?: CatalogSearchOptions): Promise<CatalogArtist[]>;
   searchAlbums?(query: string, options?: CatalogSearchOptions): Promise<CatalogAlbum[]>;
   searchPlaylists?(query: string, options?: CatalogSearchOptions): Promise<CatalogPlaylist[]>;
-  getPopularArtists?(limit?: number): Promise<CatalogArtist[]>;
+  getPopularArtists?(limit?: number, language?: MusicLanguage): Promise<CatalogArtist[]>;
   getTrendingSongs?(limit?: number, genre?: string): Promise<CatalogSong[]>;
   getRecentlyReleasedSongs?(limit?: number, language?: MusicLanguage): Promise<CatalogSong[]>;
   getAlbum(id: string): Promise<CatalogAlbum | null>;

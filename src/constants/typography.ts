@@ -1,21 +1,20 @@
-import { Platform } from 'react-native';
-
-const fontFamily = Platform.select({
-  ios: 'System',
-  android: 'sans-serif',
-  default: 'System',
-});
-
 export const Typography = {
-  fontFamily,
+  fontFamily: 'Inter_400Regular',
+  font: {
+    regular: 'Inter_400Regular',
+    medium: 'Inter_500Medium',
+    semibold: 'Inter_600SemiBold',
+    bold: 'Inter_700Bold',
+    extrabold: 'Inter_800ExtraBold',
+  },
   size: {
-    xs: 11,
+    xs: 12,
     sm: 13,
     md: 15,
     lg: 17,
-    xl: 20,
+    xl: 19,
     xxl: 24,
-    display: 32,
+    display: 28,
   },
   weight: {
     regular: '400' as const,
@@ -25,8 +24,8 @@ export const Typography = {
     extrabold: '800' as const,
   },
   lineHeight: {
-    tight: 1.15,
-    normal: 1.35,
-    relaxed: 1.5,
+    tight: 1.2,
+    normal: 1.4,
+    relaxed: 1.55,
   },
 } as const;

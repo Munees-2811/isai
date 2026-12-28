@@ -1,6 +1,5 @@
 import { Colors, Radius, Spacing, Typography } from '@/constants';
 import { MoodCategory } from '@/types';
-import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
@@ -13,41 +12,39 @@ export function MoodTile({ mood, onPress }: MoodTileProps) {
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.wrapper, pressed && { opacity: 0.85 }]}>
-      <LinearGradient
-        colors={mood.gradient}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.tile}>
-        <Text style={styles.title}>{mood.title}</Text>
-        <Text style={styles.subtitle}>{mood.subtitle}</Text>
-      </LinearGradient>
+      style={({ pressed }) => [styles.tile, pressed && styles.pressed]}>
+      <Text style={styles.title} numberOfLines={1}>
+        {mood.title}
+      </Text>
+      <Text style={styles.subtitle} numberOfLines={1}>
+        {mood.subtitle}
+      </Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  wrapper: {
-    flex: 1,
-    minHeight: 96,
-    borderRadius: Radius.lg,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
   tile: {
     flex: 1,
-    padding: Spacing.md + 2,
+    minHeight: 88,
+    borderRadius: Radius.lg,
+    backgroundColor: Colors.card,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: Spacing.md,
     justifyContent: 'space-between',
+  },
+  pressed: {
+    backgroundColor: Colors.surfaceElevated,
   },
   title: {
     color: Colors.textPrimary,
-    fontSize: Typography.size.md + 1,
-    fontWeight: Typography.weight.bold,
+    fontFamily: Typography.font.bold,
+    fontSize: Typography.size.md,
   },
   subtitle: {
-    color: 'rgba(255, 255, 255, 0.78)',
+    color: Colors.textSecondary,
+    fontFamily: Typography.font.regular,
     fontSize: Typography.size.xs,
-    fontWeight: Typography.weight.medium,
   },
 });

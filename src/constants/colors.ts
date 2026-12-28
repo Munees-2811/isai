@@ -1,37 +1,44 @@
 export const Colors = {
-  // Core dark surfaces (Obsidian Black)
-  background: '#09090B',
-  backgroundElevated: '#101014',
-  surface: '#14141A',
-  surfaceElevated: '#1C1C24',
-  surfaceHighlight: '#262632',
-  card: '#131319',
+  // Core cinematic dark surfaces
+  background: '#101114',
+  secondaryBackground: '#15171C',
+  backgroundElevated: '#15171C',
+  card: '#191B21',
+  surface: '#191B21',
+  surfaceElevated: '#22252D',
+  surfaceHighlight: '#2B2F39',
 
-  // Brand accents: Royal Purple & Vibrant Green
-  purple: '#8B5CF6',
-  purpleLight: '#A78BFA',
-  purpleDark: '#6D28D9',
-  purpleSoft: 'rgba(139, 92, 246, 0.16)',
+  // Primary lime green accent (use sparingly for important interactive elements)
+  accent: '#B7F36B',
+  accentSoft: 'rgba(183, 243, 107, 0.14)',
+  accentBorder: 'rgba(183, 243, 107, 0.34)',
 
-  green: '#1DB954',
-  greenLight: '#22E065',
-  greenDark: '#15803D',
-  greenSoft: 'rgba(29, 185, 84, 0.16)',
+  // Legacy aliases mapped cleanly to the unified dark + lime design system
+  green: '#B7F36B',
+  greenLight: '#B7F36B',
+  greenDark: '#9AD44E',
+  greenSoft: 'rgba(183, 243, 107, 0.14)',
+
+  purple: '#22252D',
+  purpleLight: '#B7F36B',
+  purpleDark: '#191B21',
+  purpleSoft: 'rgba(183, 243, 107, 0.12)',
 
   // Text hierarchy
   textPrimary: '#FFFFFF',
-  textSecondary: '#A1A1AA',
-  textMuted: '#71717A',
-  textInverse: '#09090B',
+  textSecondary: '#A1A3AD',
+  textMuted: '#686B75',
+  textInverse: '#101114',
 
   // Borders & overlays
-  border: 'rgba(255, 255, 255, 0.08)',
-  borderStrong: 'rgba(255, 255, 255, 0.16)',
-  overlay: 'rgba(9, 9, 11, 0.72)',
+  border: '#292C34',
+  borderStrong: '#343842',
+  overlay: 'rgba(16, 17, 20, 0.78)',
 
-  // Status
-  error: '#EF4444',
-  errorSoft: 'rgba(239, 68, 68, 0.15)',
-  warning: '#F59E0B',
-  success: '#1DB954',
+  // Semantic status
+  error: '#FF6B6B',
+  errorSoft: 'rgba(255, 107, 107, 0.14)',
+  warning: '#F4C56A',
+  success: '#80D98A',
+  successSoft: 'rgba(128, 217, 138, 0.14)',
 } as const;

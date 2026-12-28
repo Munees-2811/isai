@@ -1,5 +1,4 @@
-import { Colors, Radius, Spacing, Typography } from '@/constants';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Colors, Layout, Radius, Spacing, Typography } from '@/constants';
 import * as Haptics from 'expo-haptics';
 import React from 'react';
 import {
@@ -41,11 +40,11 @@ export function GradientButton({
   }));
 
   const handlePressIn = () => {
-    scale.value = withSpring(0.97, { damping: 16, stiffness: 320 });
+    scale.set(withSpring(0.97, { damping: 16, stiffness: 320 }));
   };
 
   const handlePressOut = () => {
-    scale.value = withSpring(1, { damping: 16, stiffness: 320 });
+    scale.set(withSpring(1, { damping: 16, stiffness: 320 }));
   };
 
   const handlePress = () => {
@@ -54,35 +53,8 @@ export function GradientButton({
     onPress();
   };
 
-  if (variant === 'ghost') {
-    return (
-      <AnimatedPressable
-        onPress={handlePress}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
-        disabled={disabled || loading}
-        style={[
-          styles.base,
-          styles.ghost,
-          animatedStyle,
-          (disabled || loading) && styles.disabled,
-          style,
-        ]}>
-        {loading ? (
-          <ActivityIndicator color={Colors.textPrimary} />
-        ) : (
-          <Text style={[styles.label, styles.ghostLabel]}>{label}</Text>
-        )}
-      </AnimatedPressable>
-    );
-  }
-
-  const colors: [string, string] =
-    variant === 'green'
-      ? [Colors.green, Colors.greenDark]
-      : variant === 'purple'
-        ? [Colors.purpleLight, Colors.purpleDark]
-        : [Colors.purple, Colors.green];
+  const isGhost = variant === 'ghost' || variant === 'purple';
+  const indicatorColor = isGhost ? Colors.textPrimary : Colors.textInverse;
 
   return (
     <AnimatedPressable
@@ -91,53 +63,55 @@ export function GradientButton({
       onPressOut={handlePressOut}
       disabled={disabled || loading}
       style={[
-        styles.wrapper,
+        styles.base,
+        isGhost ? styles.ghost : styles.primary,
         animatedStyle,
         (disabled || loading) && styles.disabled,
         style,
       ]}>
-      <LinearGradient
-        colors={colors}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={styles.base}>
-        {loading ? (
-          <ActivityIndicator color={Colors.textPrimary} />
-        ) : (
-          <Text style={styles.label}>{label}</Text>
-        )}
-      </LinearGradient>
+      {loading ? (
+        <ActivityIndicator color={indicatorColor} />
+      ) : (
+        <Text
+          style={[
+            styles.label,
+            isGhost ? styles.ghostLabel : styles.primaryLabel,
+          ]}>
+          {label}
+        </Text>
+      )}
     </AnimatedPressable>
   );
 }
 
 const styles = StyleSheet.create({
-  wrapper: {
-    borderRadius: Radius.full,
-    overflow: 'hidden',
-  },
   base: {
-    height: 54,
+    height: Layout.buttonHeight,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: Spacing.xxl,
+    paddingHorizontal: Spacing.xl,
+  },
+  primary: {
+    backgroundColor: Colors.accent,
   },
   ghost: {
     backgroundColor: Colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: Colors.borderStrong,
+    borderColor: Colors.border,
   },
   label: {
-    color: Colors.textPrimary,
+    fontFamily: Typography.font.bold,
     fontSize: Typography.size.md,
-    fontWeight: Typography.weight.bold,
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
+  },
+  primaryLabel: {
+    color: Colors.textInverse,
   },
   ghostLabel: {
     color: Colors.textPrimary,
   },
   disabled: {
-    opacity: 0.55,
+    opacity: 0.5,
   },
 });

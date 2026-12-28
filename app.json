@@ -7,7 +7,7 @@
     "icon": "./assets/images/icon.png",
     "scheme": "isai",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#09090B",
+    "backgroundColor": "#101114",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.isai.music",
@@ -17,7 +17,7 @@
       "package": "com.isai.music",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#09090B",
+        "backgroundColor": "#101114",
         "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
       "edgeToEdgeEnabled": true,
@@ -32,7 +32,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#09090B",
+          "backgroundColor": "#101114",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 120
         }

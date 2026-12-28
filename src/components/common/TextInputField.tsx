@@ -1,4 +1,4 @@
-import { Colors, Radius, Spacing, Typography } from '@/constants';
+import { Colors, Layout, Radius, Spacing, Typography } from '@/constants';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import {
@@ -39,7 +39,7 @@ export function TextInputField({
         <Ionicons
           name={icon}
           size={19}
-          color={focused ? Colors.purpleLight : Colors.textMuted}
+          color={focused ? Colors.accent : Colors.textMuted}
         />
         <TextInput
           placeholderTextColor={Colors.textMuted}
@@ -69,27 +69,27 @@ export function TextInputField({
 
 const styles = StyleSheet.create({
   container: {
-    gap: Spacing.xs + 2,
+    gap: Spacing.sm,
   },
   label: {
     color: Colors.textSecondary,
+    fontFamily: Typography.font.medium,
     fontSize: Typography.size.sm,
-    fontWeight: Typography.weight.medium,
   },
   inputRow: {
-    height: 52,
+    height: Layout.buttonHeight,
     borderRadius: Radius.md,
-    backgroundColor: Colors.surfaceElevated,
+    backgroundColor: Colors.card,
     borderWidth: 1,
     borderColor: Colors.border,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Spacing.md + 2,
-    gap: Spacing.sm + 2,
+    paddingHorizontal: Spacing.md,
+    gap: Spacing.sm + 4,
   },
   inputRowFocused: {
-    borderColor: Colors.purple,
-    backgroundColor: Colors.surfaceHighlight,
+    borderColor: Colors.accent,
+    backgroundColor: Colors.surfaceElevated,
   },
   inputRowError: {
     borderColor: Colors.error,
@@ -97,11 +97,13 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     color: Colors.textPrimary,
+    fontFamily: Typography.font.regular,
     fontSize: Typography.size.md,
     paddingVertical: 0,
   },
   errorText: {
     color: Colors.error,
+    fontFamily: Typography.font.medium,
     fontSize: Typography.size.xs,
   },
 });

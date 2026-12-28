@@ -1,14 +1,14 @@
 import { EqualizerBars } from '@/components/player';
 import { Artwork } from '@/components/music';
-import { Colors, Radius, Spacing, Typography } from '@/constants';
+import { Colors, Layout, Radius, Spacing, Typography } from '@/constants';
 import { usePlayer } from '@/hooks';
 import { formatDuration, formatPlays } from '@/utils/format';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Dimensions,
   LayoutChangeEvent,
   Modal,
@@ -19,6 +19,7 @@ import {
   View,
 } from 'react-native';
 import Animated, {
+  FadeIn,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -26,7 +27,7 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const ART_SIZE = Math.min(SCREEN_WIDTH - Spacing.xxl * 2, 340);
+const ART_SIZE = Math.min(SCREEN_WIDTH - Layout.screenPadding * 2, 340);
 
 export default function PlayerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -53,13 +54,13 @@ export default function PlayerScreen() {
     toggleLike,
   } = usePlayer();
 
-  const [barWidth, setBarWidth] = useState(SCREEN_WIDTH - Spacing.xxl * 2);
+  const [barWidth, setBarWidth] = useState(SCREEN_WIDTH - Layout.screenPadding * 2);
   const [queueOpen, setQueueOpen] = useState(false);
-  const artScale = useSharedValue(isPlaying ? 1 : 0.92);
+  const artScale = useSharedValue(isPlaying ? 1 : 0.94);
 
   useEffect(() => {
-    artScale.value = withSpring(isPlaying ? 1 : 0.92, {
-      damping: 14,
+    artScale.value = withSpring(isPlaying ? 1 : 0.94, {
+      damping: 15,
       stiffness: 180,
     });
   }, [isPlaying, artScale]);
@@ -73,245 +74,347 @@ export default function PlayerScreen() {
   if (!track) {
     return (
       <View style={styles.fallback}>
+        <Ionicons
+          name="musical-notes-outline"
+          size={36}
+          color={Colors.textMuted}
+        />
         <Text style={styles.fallbackText}>Track not found.</Text>
-        <Pressable onPress={() => router.back()}>
-          <Text style={{ color: Colors.greenLight }}>Go back</Text>
+        <Pressable
+          onPress={() => router.back()}
+          style={styles.fallbackButton}>
+          <Text style={styles.fallbackButtonText}>Go back</Text>
         </Pressable>
       </View>
     );
   }
 
   const liked = isLiked(track.id);
-  const progressRatio = Math.min(
-    1,
-    Math.max(0, progressSec / (durationSec || track.durationSec))
-  );
+  const totalDuration = durationSec || track.durationSec || 0;
+  const progressRatio =
+    totalDuration > 0
+      ? Math.min(1, Math.max(0, progressSec / totalDuration))
+      : 0;
 
   const handleBarLayout = (e: LayoutChangeEvent) => {
     setBarWidth(e.nativeEvent.layout.width);
   };
 
   const handleScrub = (locationX: number) => {
-    if (barWidth <= 0) return;
+    if (barWidth <= 0 || totalDuration <= 0) return;
     const ratio = Math.min(1, Math.max(0, locationX / barWidth));
-    seekTo(Math.floor(ratio * track.durationSec));
+    seekTo(Math.floor(ratio * totalDuration));
   };
 
   return (
     <View style={styles.root}>
-      <LinearGradient
-        colors={[track.accentColor, '#14111F', Colors.background]}
-        start={{ x: 0.5, y: 0 }}
-        end={{ x: 0.5, y: 0.72 }}
-        style={StyleSheet.absoluteFill}
-      />
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-        {/* Top bar */}
+        {/* Top Bar */}
         <View style={styles.topBar}>
           <Pressable
             onPress={() => router.back()}
             hitSlop={12}
-            style={styles.iconBtn}>
-            <Ionicons name="chevron-down" size={26} color={Colors.textPrimary} />
+            style={styles.iconBtn}
+            accessibilityLabel="Close player">
+            <Ionicons name="chevron-down" size={24} color={Colors.textPrimary} />
           </Pressable>
           <View style={styles.topCenter}>
-            <Text style={styles.topLabel}>PLAYING FROM ISAI</Text>
+            <Text style={styles.topLabel}>NOW PLAYING</Text>
             <Text style={styles.topAlbum} numberOfLines={1}>
               {track.album}
             </Text>
           </View>
           <View style={styles.eqWrap}>
-            <EqualizerBars active={isPlaying} color={Colors.greenLight} size="sm" />
+            <EqualizerBars active={isPlaying} color={Colors.accent} size="sm" />
           </View>
         </View>
 
-        {/* Artwork */}
-        <View style={styles.artworkStage}>
-          <Animated.View style={[styles.artworkCard, artAnimatedStyle]}>
-            <Artwork source={track.artwork} style={styles.artwork} iconSize={52} />
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.body}>
+          {/* Artwork Stage */}
+          <Animated.View
+            key={track.id}
+            entering={FadeIn.duration(280)}
+            style={styles.artworkStage}>
+            <Animated.View style={[styles.artworkCard, artAnimatedStyle]}>
+              <Artwork
+                source={track.artwork}
+                style={styles.artwork}
+                iconSize={56}
+              />
+            </Animated.View>
           </Animated.View>
-        </View>
 
-        {/* Track info + like */}
-        <View style={styles.infoRow}>
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text style={styles.title} numberOfLines={1}>
-              {track.title}
-            </Text>
-            <Text style={styles.artist} numberOfLines={1}>
-              {track.artist} • {track.language} • {formatPlays(track.plays)} plays
-            </Text>
-          </View>
-          <Pressable
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(
-                () => {}
-              );
-              toggleLike(track.id, track);
-            }}
-            hitSlop={12}>
-            <Ionicons
-              name={liked ? 'heart' : 'heart-outline'}
-              size={28}
-              color={liked ? Colors.greenLight : Colors.textSecondary}
-            />
-          </Pressable>
-        </View>
-
-        {isBuffering ? <Text style={styles.statusText}>Buffering audio…</Text> : null}
-        {playbackError ? (
-          <View style={styles.errorBox}>
-            <Text style={styles.errorText}>{playbackError}</Text>
-            {track.audioUrl ? <Pressable onPress={retryPlayback}><Text style={styles.retryText}>Retry</Text></Pressable> : null}
-          </View>
-        ) : null}
-
-        {/* Progress Bar */}
-        <View style={styles.progressSection}>
-          <Pressable
-            onLayout={handleBarLayout}
-            onPress={(e) => handleScrub(e.nativeEvent.locationX)}
-            style={styles.scrubHitArea}>
-            <View style={styles.progressTrack}>
-              <View
-                style={[
-                  styles.progressFill,
-                  { width: `${progressRatio * 100}%` },
-                ]}
-              />
+          {/* Song Title, Artist & Like */}
+          <View style={styles.infoRow}>
+            <View style={styles.infoText}>
+              <Text style={styles.title} numberOfLines={1}>
+                {track.title}
+              </Text>
+              <Text style={styles.artist} numberOfLines={1}>
+                {track.artist}
+                {track.language && track.language !== 'Unknown'
+                  ? ` · ${track.language}`
+                  : ''}
+                {track.plays > 0 ? ` · ${formatPlays(track.plays)} plays` : ''}
+              </Text>
             </View>
-            <View
-              style={[
-                styles.thumb,
-                { left: Math.max(0, barWidth * progressRatio - 6) },
-              ]}
-            />
-          </Pressable>
-          <View style={styles.timeRow}>
-            <Text style={styles.timeText}>{formatDuration(progressSec)}</Text>
-            <Text style={styles.timeText}>
-              {formatDuration(durationSec || track.durationSec)}
-            </Text>
-          </View>
-        </View>
-
-        {/* Transport Controls */}
-        <View style={styles.controls}>
-          <Pressable onPress={toggleShuffle} hitSlop={12}>
-            <Ionicons
-              name="shuffle"
-              size={24}
-              color={isShuffle ? Colors.greenLight : Colors.textSecondary}
-            />
-          </Pressable>
-
-          <Pressable
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
-                () => {}
-              );
-              playPrevious();
-            }}
-            hitSlop={12}>
-            <Ionicons
-              name="play-skip-back"
-              size={34}
-              color={Colors.textPrimary}
-            />
-          </Pressable>
-
-          <Pressable
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(
-                () => {}
-              );
-              togglePlayPause();
-            }}
-            style={styles.playButton}>
-            <Ionicons
-              name={isPlaying ? 'pause' : 'play'}
-              size={34}
-              color={Colors.textInverse}
-              style={!isPlaying ? { marginLeft: 3 } : undefined}
-            />
-          </Pressable>
-
-          <Pressable
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
-                () => {}
-              );
-              playNext();
-            }}
-            hitSlop={12}>
-            <Ionicons
-              name="play-skip-forward"
-              size={34}
-              color={Colors.textPrimary}
-            />
-          </Pressable>
-
-          <Pressable onPress={cycleRepeatMode} hitSlop={12}>
-            <View>
+            <Pressable
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(
+                  () => {}
+                );
+                toggleLike(track.id, track);
+              }}
+              hitSlop={12}
+              style={styles.likeBtn}
+              accessibilityLabel={liked ? 'Unlike song' : 'Like song'}>
               <Ionicons
-                name="repeat"
-                size={24}
-                color={
-                  repeatMode !== 'off'
-                    ? Colors.greenLight
-                    : Colors.textSecondary
-                }
+                name={liked ? 'heart' : 'heart-outline'}
+                size={26}
+                color={liked ? Colors.accent : Colors.textSecondary}
               />
-              {repeatMode === 'one' ? (
-                <View style={styles.repeatDot} />
-              ) : null}
-            </View>
-          </Pressable>
-        </View>
+            </Pressable>
+          </View>
 
-        <View style={styles.secondaryActions}>
-          <Pressable onPress={() => setQueueOpen(true)} style={styles.secondaryButton} accessibilityLabel="Open playback queue">
-            <Ionicons name="list" size={19} color={Colors.greenLight} />
-            <Text style={styles.secondaryButtonText}>Queue ({queue.length})</Text>
-          </Pressable>
-          {track.lyrics && track.lyricsLicenseUrl ? (
-            <View style={styles.lyrics}>
-              <Text style={styles.lyricsHeading}>Lyrics</Text>
-              <Text style={styles.lyricsBody}>{track.lyrics}</Text>
-              {track.lyricsAttribution ? <Text style={styles.lyricsAttribution}>{track.lyricsAttribution}</Text> : null}
+          {isBuffering ? (
+            <View style={styles.statusRow}>
+              <ActivityIndicator size="small" color={Colors.accent} />
+              <Text style={styles.statusText}>Buffering audio…</Text>
             </View>
           ) : null}
-        </View>
+
+          {playbackError ? (
+            <View style={styles.errorBox}>
+              <Text style={styles.errorText}>{playbackError}</Text>
+              {track.audioUrl ? (
+                <Pressable onPress={retryPlayback}>
+                  <Text style={styles.retryText}>Retry</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+
+          {/* Playback Progress Slider */}
+          <View style={styles.progressSection}>
+            <Pressable
+              onLayout={handleBarLayout}
+              onPress={(e) => handleScrub(e.nativeEvent.locationX)}
+              style={styles.scrubHitArea}
+              accessibilityLabel="Seek playback position">
+              <View style={styles.progressTrack}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    { width: `${progressRatio * 100}%` },
+                  ]}
+                />
+              </View>
+              <View
+                style={[
+                  styles.thumb,
+                  { left: Math.max(0, Math.min(barWidth - 14, barWidth * progressRatio - 7)) },
+                ]}
+              />
+            </Pressable>
+            <View style={styles.timeRow}>
+              <Text style={styles.timeText}>{formatDuration(progressSec)}</Text>
+              <Text style={styles.timeText}>{formatDuration(totalDuration)}</Text>
+            </View>
+          </View>
+
+          {/* Primary Controls */}
+          <View style={styles.controls}>
+            <Pressable
+              onPress={toggleShuffle}
+              hitSlop={12}
+              accessibilityLabel="Toggle shuffle">
+              <Ionicons
+                name="shuffle"
+                size={22}
+                color={isShuffle ? Colors.accent : Colors.textSecondary}
+              />
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
+                  () => {}
+                );
+                playPrevious();
+              }}
+              hitSlop={12}
+              accessibilityLabel="Previous track">
+              <Ionicons
+                name="play-skip-back"
+                size={32}
+                color={Colors.textPrimary}
+              />
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(
+                  () => {}
+                );
+                togglePlayPause();
+              }}
+              style={({ pressed }) => [
+                styles.playButton,
+                pressed && { transform: [{ scale: 0.96 }] },
+              ]}
+              accessibilityLabel={isPlaying ? 'Pause' : 'Play'}>
+              {isBuffering ? (
+                <ActivityIndicator color={Colors.textInverse} size="small" />
+              ) : (
+                <Ionicons
+                  name={isPlaying ? 'pause' : 'play'}
+                  size={32}
+                  color={Colors.textInverse}
+                  style={!isPlaying ? { marginLeft: 3 } : undefined}
+                />
+              )}
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
+                  () => {}
+                );
+                playNext();
+              }}
+              hitSlop={12}
+              accessibilityLabel="Next track">
+              <Ionicons
+                name="play-skip-forward"
+                size={32}
+                color={Colors.textPrimary}
+              />
+            </Pressable>
+
+            <Pressable
+              onPress={cycleRepeatMode}
+              hitSlop={12}
+              accessibilityLabel="Cycle repeat mode">
+              <View style={styles.repeatWrap}>
+                <Ionicons
+                  name="repeat"
+                  size={22}
+                  color={
+                    repeatMode !== 'off' ? Colors.accent : Colors.textSecondary
+                  }
+                />
+                {repeatMode === 'one' ? (
+                  <View style={styles.repeatDot} />
+                ) : null}
+              </View>
+            </Pressable>
+          </View>
+
+          {/* Secondary Action: Queue */}
+          <View style={styles.secondaryRow}>
+            <Pressable
+              onPress={() => setQueueOpen(true)}
+              style={({ pressed }) => [
+                styles.queueButton,
+                pressed && { opacity: 0.8 },
+              ]}
+              accessibilityLabel="Open playback queue">
+              <Ionicons name="list" size={18} color={Colors.accent} />
+              <Text style={styles.queueButtonText}>Queue · {queue.length}</Text>
+            </Pressable>
+          </View>
+
+          {/* Lyrics Card (when licensed lyrics are present) */}
+          {track.lyrics && track.lyricsLicenseUrl ? (
+            <View style={styles.lyricsCard}>
+              <Text style={styles.lyricsHeading}>Lyrics</Text>
+              <Text style={styles.lyricsBody}>{track.lyrics}</Text>
+              {track.lyricsAttribution ? (
+                <Text style={styles.lyricsAttribution}>
+                  {track.lyricsAttribution}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+        </ScrollView>
       </SafeAreaView>
 
-      <Modal visible={queueOpen} transparent animationType="slide" onRequestClose={() => setQueueOpen(false)}>
+      {/* Queue Modal */}
+      <Modal
+        visible={queueOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setQueueOpen(false)}>
         <View style={styles.modalBackdrop}>
           <View style={styles.queueSheet}>
             <View style={styles.queueHeadingRow}>
               <View>
-                <Text style={styles.queueHeading}>Playback queue</Text>
-                <Text style={styles.queueSubheading}>{queue.length} tracks</Text>
+                <Text style={styles.queueHeading}>Up Next</Text>
+                <Text style={styles.queueSubheading}>
+                  {queue.length} {queue.length === 1 ? 'track' : 'tracks'} in
+                  queue
+                </Text>
               </View>
-              <Pressable onPress={() => setQueueOpen(false)} hitSlop={12} accessibilityLabel="Close queue">
+              <Pressable
+                onPress={() => setQueueOpen(false)}
+                hitSlop={12}
+                accessibilityLabel="Close queue">
                 <Ionicons name="close" size={24} color={Colors.textPrimary} />
               </Pressable>
             </View>
             {queue.length ? (
-              <ScrollView contentContainerStyle={styles.queueList}>
-                {queue.map((item, index) => (
-                  <View key={`${item.id}-${index}`} style={[styles.queueItem, item.id === track.id && styles.queueItemActive]}>
-                    <Artwork source={item.artwork} style={styles.queueArtwork} iconSize={18} />
-                    <Pressable style={styles.queueItemInfo} onPress={() => { playTrack(item, queue); setQueueOpen(false); }}>
-                      <Text numberOfLines={1} style={styles.queueItemTitle}>{item.title}</Text>
-                      <Text numberOfLines={1} style={styles.queueItemArtist}>{item.artist}{item.id === track.id ? ' · Now playing' : ''}</Text>
-                    </Pressable>
-                    <Pressable onPress={() => removeFromQueue(item.id)} hitSlop={10} accessibilityLabel={`Remove ${item.title} from queue`}>
-                      <Ionicons name="remove-circle-outline" size={22} color={Colors.textMuted} />
-                    </Pressable>
-                  </View>
-                ))}
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.queueList}>
+                {queue.map((item, index) => {
+                  const active = item.id === track.id;
+                  return (
+                    <View
+                      key={`${item.id}-${index}`}
+                      style={[styles.queueItem, active && styles.queueItemActive]}>
+                      <Artwork
+                        source={item.artwork}
+                        style={styles.queueArtwork}
+                        iconSize={18}
+                      />
+                      <Pressable
+                        style={styles.queueItemInfo}
+                        onPress={() => {
+                          playTrack(item, queue);
+                          setQueueOpen(false);
+                        }}>
+                        <Text
+                          numberOfLines={1}
+                          style={[
+                            styles.queueItemTitle,
+                            active && { color: Colors.accent },
+                          ]}>
+                          {item.title}
+                        </Text>
+                        <Text numberOfLines={1} style={styles.queueItemArtist}>
+                          {item.artist}
+                          {active ? ' · Now playing' : ''}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => removeFromQueue(item.id)}
+                        hitSlop={10}
+                        accessibilityLabel={`Remove ${item.title} from queue`}>
+                        <Ionicons
+                          name="remove-circle-outline"
+                          size={21}
+                          color={Colors.textMuted}
+                        />
+                      </Pressable>
+                    </View>
+                  );
+                })}
               </ScrollView>
-            ) : <Text style={styles.queueEmpty}>Your queue is empty.</Text>}
+            ) : (
+              <Text style={styles.queueEmpty}>Your queue is empty.</Text>
+            )}
           </View>
         </View>
       </Modal>
@@ -330,26 +433,42 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.md,
+    padding: Layout.screenPadding,
   },
   fallbackText: {
     color: Colors.textPrimary,
+    fontFamily: Typography.font.semibold,
     fontSize: Typography.size.lg,
+  },
+  fallbackButton: {
+    height: 44,
+    paddingHorizontal: Spacing.xl,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.accent,
+    justifyContent: 'center',
+  },
+  fallbackButtonText: {
+    color: Colors.textInverse,
+    fontFamily: Typography.font.bold,
+    fontSize: Typography.size.sm,
   },
   safe: {
     flex: 1,
-    paddingHorizontal: Spacing.xxl,
-    justifyContent: 'space-between',
-    paddingBottom: Spacing.xl,
+    paddingHorizontal: Layout.screenPadding,
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: Spacing.sm,
+    paddingVertical: Spacing.sm,
   },
   iconBtn: {
     width: 40,
     height: 40,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.card,
+    borderWidth: 1,
+    borderColor: Colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -357,41 +476,48 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     gap: 2,
+    paddingHorizontal: Spacing.sm,
   },
   topLabel: {
-    color: Colors.textSecondary,
-    fontSize: 10,
-    fontWeight: Typography.weight.bold,
+    color: Colors.textMuted,
+    fontFamily: Typography.font.bold,
+    fontSize: 11,
     letterSpacing: 1.4,
   },
   topAlbum: {
     color: Colors.textPrimary,
+    fontFamily: Typography.font.semibold,
     fontSize: Typography.size.sm,
-    fontWeight: Typography.weight.bold,
   },
   eqWrap: {
     width: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  body: {
+    flexGrow: 1,
+    justifyContent: 'space-between',
+    paddingBottom: Spacing.xl,
+    gap: Spacing.lg,
+  },
   artworkStage: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: Spacing.xl,
+    paddingVertical: Spacing.md,
   },
   artworkCard: {
     width: ART_SIZE,
     height: ART_SIZE,
-    borderRadius: Radius.xxl,
+    borderRadius: Radius.xl,
     overflow: 'hidden',
-    backgroundColor: Colors.surfaceElevated,
+    backgroundColor: Colors.card,
     borderWidth: 1,
-    borderColor: Colors.borderStrong,
+    borderColor: Colors.border,
     shadowColor: '#000',
-    shadowOpacity: 0.55,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 14 },
-    elevation: 18,
+    shadowOpacity: 0.45,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 14,
   },
   artwork: {
     width: '100%',
@@ -400,20 +526,64 @@ const styles = StyleSheet.create({
   infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.lg,
+    gap: Spacing.md,
+  },
+  infoText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 4,
   },
   title: {
     color: Colors.textPrimary,
-    fontSize: Typography.size.xxl + 2,
-    fontWeight: Typography.weight.extrabold,
-    letterSpacing: -0.5,
+    fontFamily: Typography.font.extrabold,
+    fontSize: 22,
+    lineHeight: 28,
+    letterSpacing: -0.4,
   },
   artist: {
     color: Colors.textSecondary,
-    fontSize: Typography.size.sm + 1,
+    fontFamily: Typography.font.regular,
+    fontSize: Typography.size.sm,
+  },
+  likeBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: Radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+  },
+  statusText: {
+    color: Colors.textSecondary,
+    fontFamily: Typography.font.medium,
+    fontSize: Typography.size.xs,
+  },
+  errorBox: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    padding: Spacing.sm + 4,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.errorSoft,
+  },
+  errorText: {
+    color: Colors.textPrimary,
+    fontFamily: Typography.font.regular,
+    fontSize: Typography.size.xs,
+    flexShrink: 1,
+  },
+  retryText: {
+    color: Colors.accent,
+    fontFamily: Typography.font.bold,
+    fontSize: Typography.size.xs,
   },
   progressSection: {
-    marginTop: Spacing.xl,
     gap: Spacing.xs,
   },
   scrubHitArea: {
@@ -423,19 +593,21 @@ const styles = StyleSheet.create({
   progressTrack: {
     height: 4,
     borderRadius: Radius.full,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: Colors.borderStrong,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
-    backgroundColor: Colors.greenLight,
+    backgroundColor: Colors.accent,
   },
   thumb: {
     position: 'absolute',
-    width: 12,
-    height: 12,
+    width: 14,
+    height: 14,
     borderRadius: Radius.full,
-    backgroundColor: Colors.textPrimary,
+    backgroundColor: Colors.accent,
+    borderWidth: 2,
+    borderColor: Colors.background,
   },
   timeRow: {
     flexDirection: 'row',
@@ -443,6 +615,7 @@ const styles = StyleSheet.create({
   },
   timeText: {
     color: Colors.textMuted,
+    fontFamily: Typography.font.medium,
     fontSize: Typography.size.xs,
     fontVariant: ['tabular-nums'],
   },
@@ -450,107 +623,86 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: Spacing.lg,
-    marginBottom: Spacing.sm,
+    paddingHorizontal: Spacing.sm,
   },
   playButton: {
-    width: 74,
-    height: 74,
+    width: 72,
+    height: 72,
     borderRadius: Radius.full,
-    backgroundColor: Colors.green,
+    backgroundColor: Colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: Colors.green,
-    shadowOpacity: 0.4,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 10,
+  },
+  repeatWrap: {
+    alignItems: 'center',
   },
   repeatDot: {
     position: 'absolute',
-    bottom: -5,
-    alignSelf: 'center',
+    bottom: -6,
     width: 4,
     height: 4,
     borderRadius: Radius.full,
-    backgroundColor: Colors.greenLight,
+    backgroundColor: Colors.accent,
   },
-  statusText: {
-    color: Colors.textSecondary,
-    fontSize: Typography.size.xs,
-    textAlign: 'center',
+  secondaryRow: {
+    alignItems: 'center',
   },
-  errorBox: {
+  queueButton: {
+    height: 40,
     flexDirection: 'row',
-    justifyContent: 'center',
     alignItems: 'center',
     gap: Spacing.sm,
-    paddingHorizontal: Spacing.sm,
-  },
-  errorText: {
-    color: Colors.textSecondary,
-    fontSize: Typography.size.xs,
-    textAlign: 'center',
-  },
-  retryText: {
-    color: Colors.greenLight,
-    fontSize: Typography.size.xs,
-    fontWeight: Typography.weight.bold,
-  },
-  secondaryActions: {
-    gap: Spacing.md,
-    paddingBottom: Spacing.sm,
-  },
-  secondaryButton: {
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
     borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceElevated,
+    backgroundColor: Colors.card,
+    borderWidth: 1,
+    borderColor: Colors.border,
   },
-  secondaryButtonText: {
+  queueButtonText: {
     color: Colors.textPrimary,
+    fontFamily: Typography.font.semibold,
     fontSize: Typography.size.sm,
-    fontWeight: Typography.weight.semibold,
   },
-  lyrics: {
-    maxHeight: 130,
+  lyricsCard: {
     padding: Spacing.md,
     borderRadius: Radius.lg,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: Colors.card,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    gap: Spacing.xs,
   },
   lyricsHeading: {
     color: Colors.textPrimary,
+    fontFamily: Typography.font.bold,
     fontSize: Typography.size.md,
-    fontWeight: Typography.weight.bold,
-    marginBottom: Spacing.xs,
   },
   lyricsBody: {
     color: Colors.textSecondary,
+    fontFamily: Typography.font.regular,
     fontSize: Typography.size.sm,
-    lineHeight: 21,
+    lineHeight: 22,
   },
   lyricsAttribution: {
     color: Colors.textMuted,
+    fontFamily: Typography.font.regular,
     fontSize: Typography.size.xs,
-    marginTop: Spacing.sm,
+    marginTop: Spacing.xs,
   },
   modalBackdrop: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.56)',
+    backgroundColor: Colors.overlay,
   },
   queueSheet: {
     maxHeight: '76%',
     minHeight: 240,
-    padding: Spacing.lg,
-    paddingBottom: Spacing.xxl,
+    padding: Layout.screenPadding,
+    paddingBottom: Spacing.xl,
     borderTopLeftRadius: Radius.xxl,
     borderTopRightRadius: Radius.xxl,
-    backgroundColor: Colors.surface,
+    backgroundColor: Colors.secondaryBackground,
+    borderTopWidth: 1,
+    borderColor: Colors.border,
   },
   queueHeadingRow: {
     flexDirection: 'row',
@@ -560,50 +712,54 @@ const styles = StyleSheet.create({
   },
   queueHeading: {
     color: Colors.textPrimary,
+    fontFamily: Typography.font.bold,
     fontSize: Typography.size.lg,
-    fontWeight: Typography.weight.bold,
   },
   queueSubheading: {
-    color: Colors.textMuted,
+    color: Colors.textSecondary,
+    fontFamily: Typography.font.regular,
     fontSize: Typography.size.xs,
     marginTop: 2,
   },
   queueList: {
-    gap: Spacing.xs,
+    gap: 4,
     paddingBottom: Spacing.md,
   },
   queueItem: {
-    minHeight: 58,
+    minHeight: 60,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
+    gap: Spacing.sm + 4,
     paddingHorizontal: Spacing.sm,
     borderRadius: Radius.md,
   },
   queueItemActive: {
-    backgroundColor: 'rgba(29,185,84,0.12)',
+    backgroundColor: Colors.accentSoft,
   },
   queueArtwork: {
-    width: 42,
-    height: 42,
+    width: 44,
+    height: 44,
     borderRadius: Radius.sm,
     backgroundColor: Colors.surfaceElevated,
   },
   queueItemInfo: {
     flex: 1,
     gap: 2,
+    minWidth: 0,
   },
   queueItemTitle: {
     color: Colors.textPrimary,
+    fontFamily: Typography.font.semibold,
     fontSize: Typography.size.sm,
-    fontWeight: Typography.weight.semibold,
   },
   queueItemArtist: {
-    color: Colors.textMuted,
+    color: Colors.textSecondary,
+    fontFamily: Typography.font.regular,
     fontSize: Typography.size.xs,
   },
   queueEmpty: {
     color: Colors.textMuted,
+    fontFamily: Typography.font.regular,
     paddingVertical: Spacing.xl,
     textAlign: 'center',
   },

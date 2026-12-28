@@ -1,6 +1,6 @@
 import { BrandLogo, GradientButton, TextInputField } from '@/components/common';
 import { ScreenContainer } from '@/components/layout';
-import { Colors, Radius, Spacing, Typography } from '@/constants';
+import { Colors, Layout, Radius, Spacing, Typography } from '@/constants';
 import { useAuth } from '@/hooks';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -52,7 +52,7 @@ export default function LoginScreen() {
   };
 
   return (
-    <ScreenContainer glowColor="rgba(139, 92, 246, 0.28)" edges={['top', 'bottom']}>
+    <ScreenContainer edges={['top', 'bottom']}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -62,8 +62,9 @@ export default function LoginScreen() {
           <Pressable
             onPress={() => router.back()}
             hitSlop={10}
-            style={styles.backBtn}>
-            <Ionicons name="chevron-back" size={24} color={Colors.textPrimary} />
+            style={styles.backBtn}
+            accessibilityLabel="Go back">
+            <Ionicons name="chevron-back" size={22} color={Colors.textPrimary} />
           </Pressable>
 
           <View style={styles.header}>
@@ -77,9 +78,9 @@ export default function LoginScreen() {
           {!isSupabaseReady ? (
             <View style={styles.notice}>
               <Ionicons
-                name="information-circle"
+                name="information-circle-outline"
                 size={18}
-                color={Colors.purpleLight}
+                color={Colors.accent}
               />
               <Text style={styles.noticeText}>
                 Add your Supabase keys in <Text style={styles.code}>.env</Text> to enable sign-in.
@@ -117,11 +118,9 @@ export default function LoginScreen() {
 
             <GradientButton
               label="Log In"
-              variant="green"
               loading={loading}
               onPress={handleLogin}
             />
-
           </View>
 
           <View style={styles.footer}>
@@ -139,14 +138,16 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   scroll: {
     flexGrow: 1,
-    paddingHorizontal: Spacing.xxl,
-    paddingBottom: Spacing.xxl,
+    paddingHorizontal: Layout.screenPadding,
+    paddingBottom: Spacing.xl,
   },
   backBtn: {
     width: 40,
     height: 40,
     borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceElevated,
+    backgroundColor: Colors.card,
+    borderWidth: 1,
+    borderColor: Colors.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: Spacing.sm,
@@ -158,13 +159,14 @@ const styles = StyleSheet.create({
   },
   title: {
     color: Colors.textPrimary,
+    fontFamily: Typography.font.extrabold,
     fontSize: Typography.size.display,
-    fontWeight: Typography.weight.extrabold,
-    letterSpacing: -0.6,
-    marginTop: Spacing.md,
+    letterSpacing: -0.5,
+    marginTop: Spacing.sm,
   },
   subtitle: {
     color: Colors.textSecondary,
+    fontFamily: Typography.font.regular,
     fontSize: Typography.size.md,
     lineHeight: 22,
   },
@@ -172,37 +174,38 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    backgroundColor: Colors.purpleSoft,
+    backgroundColor: Colors.card,
     borderWidth: 1,
-    borderColor: 'rgba(139, 92, 246, 0.35)',
+    borderColor: Colors.border,
     borderRadius: Radius.md,
     padding: Spacing.md,
-    marginBottom: Spacing.xl,
+    marginBottom: Spacing.lg,
   },
   noticeText: {
     flex: 1,
     color: Colors.textSecondary,
-    fontSize: Typography.size.xs + 1,
+    fontFamily: Typography.font.regular,
+    fontSize: Typography.size.xs,
     lineHeight: 18,
   },
   code: {
     color: Colors.textPrimary,
-    fontWeight: Typography.weight.bold,
+    fontFamily: Typography.font.semibold,
   },
   form: {
-    gap: Spacing.lg,
+    gap: Spacing.md,
   },
   forgotWrap: {
     alignSelf: 'flex-end',
-    marginTop: -Spacing.xs,
   },
   forgotText: {
-    color: Colors.purpleLight,
+    color: Colors.accent,
+    fontFamily: Typography.font.semibold,
     fontSize: Typography.size.sm,
-    fontWeight: Typography.weight.semibold,
   },
   errorBanner: {
     color: Colors.error,
+    fontFamily: Typography.font.medium,
     backgroundColor: Colors.errorSoft,
     borderRadius: Radius.md,
     padding: Spacing.md,
@@ -210,17 +213,18 @@ const styles = StyleSheet.create({
   },
   footer: {
     marginTop: 'auto',
-    paddingTop: Spacing.xxxl,
+    paddingTop: Spacing.xxl,
     flexDirection: 'row',
     justifyContent: 'center',
   },
   footerText: {
     color: Colors.textSecondary,
-    fontSize: Typography.size.sm + 1,
+    fontFamily: Typography.font.regular,
+    fontSize: Typography.size.sm,
   },
   footerLink: {
-    color: Colors.greenLight,
-    fontSize: Typography.size.sm + 1,
-    fontWeight: Typography.weight.bold,
+    color: Colors.accent,
+    fontFamily: Typography.font.bold,
+    fontSize: Typography.size.sm,
   },
 });

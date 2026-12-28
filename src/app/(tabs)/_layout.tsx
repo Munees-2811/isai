@@ -15,15 +15,15 @@ export default function TabsLayout() {
       <Tabs
         screenOptions={{
           headerShown: false,
-          tabBarActiveTintColor: Colors.greenLight,
+          tabBarActiveTintColor: Colors.accent,
           tabBarInactiveTintColor: Colors.textMuted,
           tabBarLabelStyle: {
-            fontSize: Typography.size.xs,
-            fontWeight: Typography.weight.semibold,
+            fontFamily: Typography.font.semibold,
+            fontSize: 11,
             marginBottom: 4,
           },
           tabBarStyle: {
-            backgroundColor: '#0D0D12',
+            backgroundColor: Colors.secondaryBackground,
             borderTopColor: Colors.border,
             borderTopWidth: 1,
             height: tabHeight,
@@ -38,7 +38,7 @@ export default function TabsLayout() {
             tabBarIcon: ({ color, focused }) => (
               <Ionicons
                 name={focused ? 'home' : 'home-outline'}
-                size={23}
+                size={22}
                 color={typeof color === 'string' ? color : Colors.textMuted}
               />
             ),
@@ -51,7 +51,7 @@ export default function TabsLayout() {
             tabBarIcon: ({ color, focused }) => (
               <Ionicons
                 name={focused ? 'search' : 'search-outline'}
-                size={23}
+                size={22}
                 color={typeof color === 'string' ? color : Colors.textMuted}
               />
             ),
@@ -64,7 +64,7 @@ export default function TabsLayout() {
             tabBarIcon: ({ color, focused }) => (
               <Ionicons
                 name={focused ? 'library' : 'library-outline'}
-                size={23}
+                size={22}
                 color={typeof color === 'string' ? color : Colors.textMuted}
               />
             ),
@@ -77,7 +77,7 @@ export default function TabsLayout() {
             tabBarIcon: ({ color, focused }) => (
               <Ionicons
                 name={focused ? 'person' : 'person-outline'}
-                size={23}
+                size={22}
                 color={typeof color === 'string' ? color : Colors.textMuted}
               />
             ),
@@ -88,7 +88,7 @@ export default function TabsLayout() {
       <View
         style={[
           styles.miniPlayerSlot,
-          { bottom: tabHeight + 2 },
+          { bottom: tabHeight + 4 },
         ]}>
         <MiniPlayer />
       </View>

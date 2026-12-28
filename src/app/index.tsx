@@ -1,7 +1,6 @@
 import { BrandLogo, GradientButton } from '@/components/common';
-import { Colors, Radius, Spacing, Typography } from '@/constants';
+import { Colors, Layout, Radius, Spacing, Typography } from '@/constants';
 import { useAuth } from '@/hooks';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React, { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
@@ -20,33 +19,25 @@ export default function WelcomeScreen() {
   if (isLoading) {
     return (
       <View style={styles.loader}>
-        <ActivityIndicator size="large" color={Colors.purpleLight} />
+        <ActivityIndicator size="large" color={Colors.accent} />
       </View>
     );
   }
 
   return (
     <View style={styles.root}>
-      <LinearGradient
-        colors={[
-          'rgba(60, 35, 105, 0.58)',
-          'rgba(20, 18, 30, 0.92)',
-          Colors.background,
-        ]}
-        style={StyleSheet.absoluteFill}
-      />
       <SafeAreaView style={styles.safe}>
         <Animated.View
-          entering={FadeInDown.duration(650)}
+          entering={FadeInDown.duration(500)}
           style={styles.topBrand}>
           <BrandLogo size="md" showTagline />
         </Animated.View>
 
         <View style={styles.bottom}>
-          <Animated.View entering={FadeInUp.delay(120).duration(650)}>
+          <Animated.View entering={FadeInUp.delay(100).duration(500)}>
             <View style={styles.pill}>
               <View style={styles.pillDot} />
-              <Text style={styles.pillText}>Tamil • Hindi • Carnatic • Indie</Text>
+              <Text style={styles.pillText}>Tamil · Telugu · Malayalam · Hindi</Text>
             </View>
             <Text style={styles.headline}>
               Feel every beat of{'\n'}
@@ -59,11 +50,10 @@ export default function WelcomeScreen() {
           </Animated.View>
 
           <Animated.View
-            entering={FadeInUp.delay(240).duration(650)}
+            entering={FadeInUp.delay(200).duration(500)}
             style={styles.actions}>
             <GradientButton
               label="Get Started Free"
-              variant="brand"
               onPress={() => router.push('/(auth)/signup')}
             />
             <GradientButton
@@ -92,14 +82,14 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
     justifyContent: 'space-between',
-    paddingHorizontal: Spacing.xxl,
+    paddingHorizontal: Layout.screenPadding,
     paddingVertical: Spacing.xl,
   },
   topBrand: {
     marginTop: Spacing.md,
   },
   bottom: {
-    gap: Spacing.xxl,
+    gap: Spacing.xl,
     paddingBottom: Spacing.md,
   },
   pill: {
@@ -107,43 +97,43 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    backgroundColor: Colors.purpleSoft,
+    backgroundColor: Colors.card,
     borderWidth: 1,
-    borderColor: 'rgba(139, 92, 246, 0.35)',
+    borderColor: Colors.border,
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs + 2,
+    paddingVertical: 6,
     borderRadius: Radius.full,
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.md,
   },
   pillDot: {
-    width: 7,
-    height: 7,
+    width: 6,
+    height: 6,
     borderRadius: Radius.full,
-    backgroundColor: Colors.greenLight,
+    backgroundColor: Colors.accent,
   },
   pillText: {
-    color: Colors.textPrimary,
+    color: Colors.textSecondary,
+    fontFamily: Typography.font.medium,
     fontSize: Typography.size.xs,
-    fontWeight: Typography.weight.semibold,
-    letterSpacing: 0.4,
   },
   headline: {
     color: Colors.textPrimary,
-    fontSize: 38,
-    fontWeight: Typography.weight.extrabold,
-    lineHeight: 44,
-    letterSpacing: -1,
-    marginBottom: Spacing.md,
+    fontFamily: Typography.font.extrabold,
+    fontSize: 34,
+    lineHeight: 40,
+    letterSpacing: -0.8,
+    marginBottom: Spacing.sm + 4,
   },
   accent: {
-    color: Colors.greenLight,
+    color: Colors.accent,
   },
   subtitle: {
     color: Colors.textSecondary,
+    fontFamily: Typography.font.regular,
     fontSize: Typography.size.md,
     lineHeight: 22,
   },
   actions: {
-    gap: Spacing.md,
+    gap: Spacing.sm + 4,
   },
 });

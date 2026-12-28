@@ -1,6 +1,6 @@
 import { BrandLogo, GradientButton, TextInputField } from '@/components/common';
 import { ScreenContainer } from '@/components/layout';
-import { Colors, Radius, Spacing, Typography } from '@/constants';
+import { Colors, Layout, Radius, Spacing, Typography } from '@/constants';
 import { useAuth } from '@/hooks';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -64,7 +64,7 @@ export default function SignupScreen() {
   };
 
   return (
-    <ScreenContainer glowColor="rgba(29, 185, 84, 0.2)" edges={['top', 'bottom']}>
+    <ScreenContainer edges={['top', 'bottom']}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -74,8 +74,9 @@ export default function SignupScreen() {
           <Pressable
             onPress={() => router.back()}
             hitSlop={10}
-            style={styles.backBtn}>
-            <Ionicons name="chevron-back" size={24} color={Colors.textPrimary} />
+            style={styles.backBtn}
+            accessibilityLabel="Go back">
+            <Ionicons name="chevron-back" size={22} color={Colors.textPrimary} />
           </Pressable>
 
           <View style={styles.header}>
@@ -109,12 +110,11 @@ export default function SignupScreen() {
             <TextInputField
               label="Password"
               icon="lock-closed-outline"
-              placeholder="Minimum 6 characters"
+              placeholder="Minimum 8 characters"
               isPassword
               value={password}
               onChangeText={setPassword}
             />
-
             <TextInputField
               label="Confirm password"
               icon="lock-closed-outline"
@@ -129,11 +129,9 @@ export default function SignupScreen() {
 
             <GradientButton
               label="Create Account"
-              variant="brand"
               loading={loading}
               onPress={handleSignup}
             />
-
           </View>
 
           <View style={styles.footer}>
@@ -151,14 +149,16 @@ export default function SignupScreen() {
 const styles = StyleSheet.create({
   scroll: {
     flexGrow: 1,
-    paddingHorizontal: Spacing.xxl,
-    paddingBottom: Spacing.xxl,
+    paddingHorizontal: Layout.screenPadding,
+    paddingBottom: Spacing.xl,
   },
   backBtn: {
     width: 40,
     height: 40,
     borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceElevated,
+    backgroundColor: Colors.card,
+    borderWidth: 1,
+    borderColor: Colors.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: Spacing.sm,
@@ -170,46 +170,50 @@ const styles = StyleSheet.create({
   },
   title: {
     color: Colors.textPrimary,
+    fontFamily: Typography.font.extrabold,
     fontSize: Typography.size.display,
-    fontWeight: Typography.weight.extrabold,
-    letterSpacing: -0.6,
-    marginTop: Spacing.md,
+    letterSpacing: -0.5,
+    marginTop: Spacing.sm,
   },
   subtitle: {
     color: Colors.textSecondary,
+    fontFamily: Typography.font.regular,
     fontSize: Typography.size.md,
     lineHeight: 22,
   },
   form: {
-    gap: Spacing.lg,
+    gap: Spacing.md,
   },
   errorBanner: {
     color: Colors.error,
+    fontFamily: Typography.font.medium,
     backgroundColor: Colors.errorSoft,
     borderRadius: Radius.md,
     padding: Spacing.md,
     fontSize: Typography.size.sm,
   },
   successBanner: {
-    color: Colors.greenLight,
-    backgroundColor: Colors.greenSoft,
+    color: Colors.success,
+    fontFamily: Typography.font.medium,
+    backgroundColor: Colors.successSoft,
     borderRadius: Radius.md,
     padding: Spacing.md,
     fontSize: Typography.size.sm,
   },
   footer: {
     marginTop: 'auto',
-    paddingTop: Spacing.xxxl,
+    paddingTop: Spacing.xxl,
     flexDirection: 'row',
     justifyContent: 'center',
   },
   footerText: {
     color: Colors.textSecondary,
-    fontSize: Typography.size.sm + 1,
+    fontFamily: Typography.font.regular,
+    fontSize: Typography.size.sm,
   },
   footerLink: {
-    color: Colors.greenLight,
-    fontSize: Typography.size.sm + 1,
-    fontWeight: Typography.weight.bold,
+    color: Colors.accent,
+    fontFamily: Typography.font.bold,
+    fontSize: Typography.size.sm,
   },
 });

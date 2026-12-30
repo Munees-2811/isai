@@ -44,6 +44,7 @@ interface PlayerContextValue {
   toggleLike: (trackId: string, track?: Track) => void;
   isLiked: (trackId: string) => boolean;
   retryPlayback: () => void;
+  dismissPlayer: () => void;
 }
 
 const PlayerContext = createContext<PlayerContextValue | null>(null);
@@ -420,6 +421,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     syncNativeQueue(queue, currentTrack, true);
   }, [currentTrack, queue, syncNativeQueue]);
 
+  const dismissPlayer = useCallback(() => {
+    playlistRef.current.pause();
+    setIsPlaying(false);
+    setCurrentTrack(null);
+    setProgressSec(0);
+    setPlaybackError(null);
+    void AsyncStorage.removeItem(RESUME_KEY).catch(() => {});
+  }, [playlistRef]);
+
   const value = useMemo<PlayerContextValue>(() => ({
     queue,
     currentTrack,
@@ -443,10 +453,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     toggleLike,
     isLiked,
     retryPlayback,
+    dismissPlayer,
   }), [queue, currentTrack, audioStatus.playing, audioStatus.isBuffering, audioStatus.duration, audioStatus.currentTime,
     isPlaying, playbackError, progressSec, isShuffle, repeatMode, likedTrackIds, playTrack, togglePlayPause,
     playNext, playPrevious, seekTo, toggleShuffle, cycleRepeatMode, addToQueue, removeFromQueue, toggleLike,
-    isLiked, retryPlayback]);
+    isLiked, retryPlayback, dismissPlayer]);
 
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
 }

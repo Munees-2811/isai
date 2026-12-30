@@ -1,6 +1,8 @@
 # Music provider adapters
 
-`searchMusicCatalogue()` is the provider-neutral entry point. It accepts category, language, genre, offset, and limit options. Adapters return `CatalogSong`, `CatalogArtist`, `CatalogAlbum`, and `CatalogPlaylist` objects, with `playableAudioUrl` only when the adapter can establish a permitted stream. The app never downloads or saves provider audio.
+`searchMusicCatalogue()` is the provider-neutral entry point. Song search uses the normalized `SearchTrack` schema and a `SearchAdapter` registry. Search modes are `open` (Audius and Jamendo), `federated` (all registered stream adapters), and `local` (the Supabase catalogue). `registerSearchAdapter()` lets a self-hosted Navidrome/Subsonic or backend-proxy connector register a cursor-based adapter without changing the player. The adapter result is accepted only with a valid HTTPS stream URL. Existing `CatalogSong` results are retained at the UI boundary so current playback and library actions continue to work.
+
+Tamil song queries expand to script and spelling variants, then provider pages are merged, ranked, and deduplicated by normalized title, artist, and approximate duration. Unknown language metadata stays eligible unless strict-language filtering is selected. Provider status reports show received and unique counts plus any adapter errors.
 
 ## Providers
 

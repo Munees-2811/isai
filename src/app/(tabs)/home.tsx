@@ -6,8 +6,10 @@ import { useAuth, usePlayer } from '@/hooks';
 import {
   getAudiusRecommendationsForLanguage,
   getAudiusTrendingSongsForLanguage,
+  getMusicDirectorsForLanguage,
   ISAI_GENRES,
   ISAI_LANGUAGES,
+  searchMusicCatalogue,
 } from '@/services/music';
 import { CatalogSong } from '@/services/music/providers';
 import {
@@ -55,6 +57,12 @@ export default function HomeScreen() {
   const selectedLanguage = (overrideLanguage ?? defaultLanguage) as (typeof ISAI_LANGUAGES)[number];
   const setSelectedLanguage = (lang: string) => setOverrideLanguage(lang);
   const [selectedGenre, setSelectedGenre] = useState<string | undefined>();
+  const [selectedDirector, setSelectedDirector] = useState<string | undefined>();
+  const [directorFeed, setDirectorFeed] = useState<{
+    key: string;
+    tracks: Track[];
+    error: string | null;
+  } | null>(null);
   const [recentlyPlayed, setRecentlyPlayed] = useState<Track[]>([]);
   const [playlists, setPlaylists] = useState<MyPlaylistRecord[]>([]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -73,6 +81,46 @@ export default function HomeScreen() {
     loading: boolean;
     error?: string;
   } | null>(null);
+  const musicDirectors = getMusicDirectorsForLanguage();
+  const directorFeedKey = `${selectedDirector ?? ''}:${selectedLanguage}:${selectedGenre ?? 'all'}`;
+
+  useEffect(() => {
+    if (!selectedDirector) return;
+    let active = true;
+    void searchMusicCatalogue(selectedDirector, {
+      category: 'songs',
+      language: selectedLanguage,
+      genre: selectedGenre,
+      limit: 50,
+    }).then((result) => {
+      if (!active) return;
+      const directorTerm = ` ${normalizeMusicText(selectedDirector)} `;
+      const playable = result.songs
+        .filter((song) => {
+          const metadata = ` ${normalizeMusicText([
+            song.title,
+            song.artistName,
+            song.albumTitle,
+            song.metadataText,
+          ].filter(Boolean).join(' '))} `;
+          return song.isPlayable && Boolean(song.playableAudioUrl) && metadata.includes(directorTerm);
+        })
+        .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0));
+      setDirectorFeed({
+        key: directorFeedKey,
+        tracks: playable.map(toTrack),
+        error: playable.length ? null : `No playable tracks whose provider metadata mentions ${selectedDirector} were found.`,
+      });
+    }).catch((error: unknown) => {
+      if (!active) return;
+      setDirectorFeed({
+        key: directorFeedKey,
+        tracks: [],
+        error: error instanceof Error ? error.message : 'Could not load music director tracks.',
+      });
+    });
+    return () => { active = false; };
+  }, [directorFeedKey, selectedDirector, selectedGenre, selectedLanguage]);
 
   useEffect(() => {
     if (!user?.id || !isSupabaseReady) return;
@@ -145,6 +193,10 @@ export default function HomeScreen() {
   );
   const tracksError = feedMatches ? languageFeed.error : null;
   const isLoadingTracks = !feedMatches;
+  const directorFeedMatches = directorFeed?.key === directorFeedKey;
+  const displayedTrending = selectedDirector && directorFeedMatches ? directorFeed.tracks : selectedDirector ? [] : trending;
+  const displayedTrendingLoading = selectedDirector ? !directorFeedMatches : isLoadingTracks;
+  const displayedTrendingError = selectedDirector && directorFeedMatches ? directorFeed.error : selectedDirector ? null : tracksError;
   const feedKey = `${selectedLanguage}:${selectedGenre ?? 'all'}`;
   const isLoadingMore = moreStatus?.key === feedKey && moreStatus.loading;
   const loadMoreError = moreStatus?.key === feedKey ? moreStatus.error : undefined;
@@ -473,33 +525,69 @@ export default function HomeScreen() {
           </ScrollView>
         </View>
 
+        {/* Music director filter */}
+        {musicDirectors.length > 0 ? (
+          <View style={styles.section}>
+            <SectionHeader title="Music Directors" />
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chipRow}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: !selectedDirector }}
+                onPress={() => setSelectedDirector(undefined)}
+                style={[styles.genreChip, !selectedDirector && styles.genreChipSelected]}>
+                <Text style={[styles.genreChipText, !selectedDirector && styles.genreChipTextSelected]}>
+                  All
+                </Text>
+              </Pressable>
+              {musicDirectors.map((director) => {
+                const selected = selectedDirector === director.name;
+                return (
+                  <Pressable
+                    key={director.id}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    onPress={() => setSelectedDirector(selected ? undefined : director.name)}
+                    style={[styles.genreChip, selected && styles.genreChipSelected]}>
+                    <Text style={[styles.genreChipText, selected && styles.genreChipTextSelected]}>
+                      {director.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        ) : null}
+
         {/* Trending Songs */}
         <View style={styles.section}>
           <SectionHeader
-            title={`Trending ${selectedLanguage}${selectedGenre ? ` ${selectedGenre}` : ''}`}
-            actionLabel={trending.length ? 'Play all' : undefined}
+            title={selectedDirector
+              ? `Trending matches · ${selectedDirector}`
+              : `Trending ${selectedLanguage}${selectedGenre ? ` ${selectedGenre}` : ''}`}
+            actionLabel={displayedTrending.length ? 'Play all' : undefined}
             onActionPress={() => {
-              if (trending[0]) {
-                playTrack(trending[0], trending);
-                router.push(`/player/${trending[0].id}`);
+              if (displayedTrending[0]) {
+                playTrack(displayedTrending[0], displayedTrending);
+                router.push(`/player/${displayedTrending[0].id}`);
               }
             }}
           />
-          {isLoadingTracks ? <TrackListSkeleton /> : null}
-          {!isLoadingTracks && tracksError ? (
+          {displayedTrendingLoading ? <TrackListSkeleton /> : null}
+          {!displayedTrendingLoading && displayedTrendingError ? (
             <View style={styles.statusBox}>
               <Ionicons
                 name="cloud-offline-outline"
                 size={24}
                 color={Colors.textMuted}
               />
-              <Text style={styles.statusText}>{tracksError}</Text>
-              <Text style={styles.statusHint}>
-                Check your connection and try again.
-              </Text>
+              <Text style={styles.statusText}>{displayedTrendingError}</Text>
+              {!selectedDirector ? <Text style={styles.statusHint}>Check your connection and try again.</Text> : null}
             </View>
           ) : null}
-          {!isLoadingTracks && !tracksError && !trending.length ? (
+          {!displayedTrendingLoading && !displayedTrendingError && !displayedTrending.length ? (
             <View style={styles.statusBox}>
               <Text style={styles.statusText}>
                 No playable {selectedLanguage} tracks found for this filter.
@@ -507,14 +595,14 @@ export default function HomeScreen() {
             </View>
           ) : null}
           <View style={styles.trackList}>
-            {trending.map((track) => (
+            {displayedTrending.map((track) => (
               <TrackRow
                 key={track.id}
                 track={track}
                 isActive={currentTrack?.id === track.id}
                 isPlaying={isPlaying}
                 liked={isLiked(track.id)}
-                onPress={() => playTrack(track, trending)}
+                onPress={() => playTrack(track, displayedTrending)}
                 onAddToQueue={() => addToQueue(track)}
                 onToggleLike={() => toggleLike(track.id, track)}
               />
@@ -645,6 +733,10 @@ function toTrack(song: CatalogSong): Track {
     provider: song.provider,
     providerId: song.providerId,
   };
+}
+
+function normalizeMusicText(value: string) {
+  return value.toLocaleLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
 const styles = StyleSheet.create({

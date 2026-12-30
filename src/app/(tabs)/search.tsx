@@ -9,11 +9,15 @@ import {
   CatalogCategory,
   CatalogPlaylist,
   CatalogSong,
+  ProviderSearchStatus,
+  SearchMode,
+  fetchFeaturedArtistPortraits,
   getCatalogueAlbum,
   getCataloguePlaylist,
-  getPopularArtists,
+  getFeaturedArtistsForLanguage,
   getRecentlyReleasedSongs,
   ISAI_LANGUAGES,
+  mergeSearchSongs,
   MusicLanguage,
   searchMusicCatalogue,
 } from '@/services/music';
@@ -25,8 +29,11 @@ import {
   saveMySearch,
   setMyFavouriteArtist,
 } from '@/services/supabase';
+import { PixabayMediaItem, PixabayMediaKind, searchPixabayMedia } from '@/services/pixabay';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
+import * as Linking from 'expo-linking';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -56,6 +63,12 @@ const CATEGORIES: { id: CatalogCategory; label: string }[] = [
   { id: 'playlists', label: 'Playlists' },
 ];
 const PAGE_SIZE = 20;
+const SEARCH_MODE_KEY = 'isai.search.mode.v1';
+const SEARCH_MODES: { id: SearchMode; label: string; detail: string }[] = [
+  { id: 'open', label: 'Open Source', detail: 'Audius + Jamendo' },
+  { id: 'federated', label: 'Federated', detail: 'All registered stream adapters' },
+  { id: 'local', label: 'Local', detail: 'Supabase catalogue' },
+];
 
 type SearchSort = 'relevance' | 'popularity' | 'newest';
 
@@ -64,6 +77,8 @@ export default function SearchScreen() {
   const [category, setCategory] = useState<CatalogCategory>('songs');
   const [language, setLanguage] = useState<MusicLanguage | undefined>();
   const [genre, setGenre] = useState<string | undefined>();
+  const [mode, setMode] = useState<SearchMode>('open');
+  const [strictLanguage, setStrictLanguage] = useState(false);
   const [sort, setSort] = useState<SearchSort>('relevance');
   const [page, setPage] = useState(0);
   const [resultKey, setResultKey] = useState('');
@@ -74,23 +89,38 @@ export default function SearchScreen() {
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [trendingSearches, setTrendingSearches] = useState<string[]>([]);
-  const [popularArtists, setPopularArtists] = useState<CatalogArtist[]>([]);
+  const [artistPortraits, setArtistPortraits] = useState<Record<string, string>>({});
   const [newReleases, setNewReleases] = useState<CatalogSong[]>([]);
   const [favouriteArtistIds, setFavouriteArtistIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [discoveryLoading, setDiscoveryLoading] = useState(true);
-  const [artistsLoading, setArtistsLoading] = useState(false);
   const [error, setError] = useState('');
   const [focused, setFocused] = useState(false);
   const [selectedAlbum, setSelectedAlbum] = useState<CatalogAlbum | null>(null);
   const [selectedPlaylist, setSelectedPlaylist] =
     useState<CatalogPlaylist | null>(null);
+  const [pixabayKind, setPixabayKind] = useState<PixabayMediaKind | null>(null);
+  const [pixabaySearch, setPixabaySearch] = useState<{
+    key: string;
+    items: PixabayMediaItem[];
+    error: string | null;
+    loading: boolean;
+  } | null>(null);
+  const [pageMeta, setPageMeta] = useState<{
+    key: string;
+    nextCursors: Record<string, string>;
+    sourceStatus: ProviderSearchStatus[];
+  } | null>(null);
   const requestId = useRef(0);
+  const requestedPageKey = useRef('');
   const lastSavedQuery = useRef('');
   const { currentTrack, isPlaying, playTrack, addToQueue, isLiked, toggleLike } =
     usePlayer();
 
-  const searchKey = `${query.trim()}|${category}|${language ?? ''}|${genre ?? ''}`;
+  const searchKey = `${query.trim()}|${category}|${language ?? ''}|${genre ?? ''}|${mode}|${strictLanguage ? 'strict' : 'inclusive'}`;
+  const currentPageMeta = pageMeta?.key === searchKey ? pageMeta : null;
+  const pixabayKey = `${pixabayKind ?? ''}|${query.trim().toLocaleLowerCase()}`;
+  const pixabayMatches = pixabaySearch?.key === pixabayKey;
   const resultMatchesCurrentSearch = resultKey === searchKey;
   const activeListLength = resultMatchesCurrentSearch
     ? category === 'songs'
@@ -101,6 +131,14 @@ export default function SearchScreen() {
           ? albums.length
           : playlists.length
     : 0;
+
+  useEffect(() => {
+    let active = true;
+    void AsyncStorage.getItem(SEARCH_MODE_KEY).then((saved) => {
+      if (active && (saved === 'open' || saved === 'federated' || saved === 'local')) setMode(saved);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -131,27 +169,9 @@ export default function SearchScreen() {
   }, []);
 
   useEffect(() => {
-    let active = true;
-    const timer = setTimeout(() => {
-      if (active) setArtistsLoading(true);
-      void getPopularArtists(12, language)
-        .then((result) => {
-          if (active) setPopularArtists(result);
-        })
-        .catch(() => {
-          if (active) setPopularArtists([]);
-        })
-        .finally(() => {
-          if (active) setArtistsLoading(false);
-        });
-    }, 0);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [language]);
-
-  useEffect(() => {
+    const requestKey = `${searchKey}|${page}`;
+    if (requestedPageKey.current === requestKey) return;
+    requestedPageKey.current = requestKey;
     const currentRequest = ++requestId.current;
     const normalized = query.trim();
     if (normalized.length < 2) {
@@ -162,10 +182,13 @@ export default function SearchScreen() {
       setError('');
       void searchMusicCatalogue(normalized, {
         category,
+        mode,
         language,
         genre,
+        strictLanguage,
         offset: page * PAGE_SIZE,
         limit: PAGE_SIZE,
+        cursors: currentPageMeta?.nextCursors,
       })
         .then((result) => {
           if (currentRequest !== requestId.current) return;
@@ -175,12 +198,13 @@ export default function SearchScreen() {
             setAlbums(result.albums);
             setPlaylists(result.playlists);
           } else {
-            setSongs((previous) => [...previous, ...result.songs]);
+            setSongs((previous) => mergeSearchSongs(previous, result.songs));
             setArtists((previous) => [...previous, ...result.artists]);
             setAlbums((previous) => [...previous, ...result.albums]);
             setPlaylists((previous) => [...previous, ...result.playlists]);
           }
           setResultKey(searchKey);
+          setPageMeta({ key: searchKey, nextCursors: result.nextCursors, sourceStatus: result.sourceStatus });
           setError(
             result.failures.length > 0 &&
               result.songs.length +
@@ -225,7 +249,32 @@ export default function SearchScreen() {
         });
     }, 320);
     return () => clearTimeout(timer);
-  }, [category, genre, language, page, query, searchKey]);
+  }, [category, currentPageMeta?.nextCursors, genre, language, mode, page, query, searchKey, strictLanguage]);
+
+  useEffect(() => {
+    if (!pixabayKind || query.trim().length < 2) return;
+    let active = true;
+    const key = pixabayKey;
+    const timer = setTimeout(() => {
+      setPixabaySearch({ key, items: [], error: null, loading: true });
+      void searchPixabayMedia(query, pixabayKind)
+        .then((items) => {
+          if (active) setPixabaySearch({ key, items, error: null, loading: false });
+        })
+        .catch((error: unknown) => {
+          if (active) setPixabaySearch({
+            key,
+            items: [],
+            error: error instanceof Error ? error.message : 'Pixabay search failed.',
+            loading: false,
+          });
+        });
+    }, 320);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [pixabayKey, pixabayKind, query]);
 
   const visibleSongs = useMemo(() => {
     if (!resultMatchesCurrentSearch) return [];
@@ -276,6 +325,12 @@ export default function SearchScreen() {
     setPage(0);
     setSelectedAlbum(null);
     setSelectedPlaylist(null);
+  };
+
+  const selectMode = (nextMode: SearchMode) => {
+    setMode(nextMode);
+    setPage(0);
+    void AsyncStorage.setItem(SEARCH_MODE_KEY, nextMode).catch(() => {});
   };
 
   const clearHistory = async () => {
@@ -381,6 +436,21 @@ export default function SearchScreen() {
     );
   };
 
+  const displayPopularArtists = useMemo(
+    () => getFeaturedArtistsForLanguage(language),
+    [language]
+  );
+
+  useEffect(() => {
+    let active = true;
+    void fetchFeaturedArtistPortraits(displayPopularArtists).then((map) => {
+      if (active) setArtistPortraits((prev) => ({ ...prev, ...map }));
+    });
+    return () => {
+      active = false;
+    };
+  }, [displayPopularArtists]);
+
   const showDiscovery = query.trim().length < 2;
 
   return (
@@ -463,6 +533,67 @@ export default function SearchScreen() {
           ))}
         </ScrollView>
 
+        <View style={styles.section}>
+          <SectionHeader title="Search Mode" />
+          <View style={styles.wrap}>
+            {SEARCH_MODES.map((item) => (
+              <Chip
+                key={item.id}
+                label={item.label}
+                active={mode === item.id}
+                onPress={() => selectMode(item.id)}
+              />
+            ))}
+          </View>
+          <Text style={styles.modeDetail}>
+            {SEARCH_MODES.find((item) => item.id === mode)?.detail}
+          </Text>
+        </View>
+
+        <View style={styles.section}>
+          <SectionHeader title="Pixabay Visuals" />
+          <View style={styles.wrap}>
+            <Chip
+              label="Images"
+              active={pixabayKind === 'images'}
+              onPress={() => setPixabayKind(pixabayKind === 'images' ? null : 'images')}
+            />
+            <Chip
+              label="Videos"
+              active={pixabayKind === 'videos'}
+              onPress={() => setPixabayKind(pixabayKind === 'videos' ? null : 'videos')}
+            />
+          </View>
+          {pixabayKind ? (
+            query.trim().length < 2 ? (
+              <Text style={styles.mediaHint}>Enter at least two characters to search Pixabay.</Text>
+            ) : !pixabayMatches || pixabaySearch.loading ? (
+              <ActivityIndicator size="small" color={Colors.accent} />
+            ) : pixabaySearch.error ? (
+              <EmptyState title="Pixabay unavailable" body={pixabaySearch.error} icon="cloud-offline-outline" />
+            ) : pixabaySearch.items.length ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.mediaRow}>
+                {pixabaySearch.items.map((item) => (
+                  <Pressable
+                    key={`${item.kind}-${item.id}`}
+                    style={styles.mediaCard}
+                    onPress={() => void Linking.openURL(item.pageUrl).catch(() => {})}
+                    accessibilityRole="link"
+                    accessibilityLabel={`Open Pixabay ${item.kind.slice(0, -1)} by ${item.author}`}>
+                    <Image source={{ uri: item.thumbnailUrl }} contentFit="cover" style={styles.mediaImage} />
+                    <Text style={styles.mediaCredit} numberOfLines={1}>Pixabay · {item.author}</Text>
+                    <Text style={styles.mediaTags} numberOfLines={1}>{item.tags}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            ) : (
+              <EmptyState title="No visual matches" body="Try another search phrase." icon="image-outline" />
+            )
+          ) : (
+            <Text style={styles.mediaHint}>Search stock images and video thumbnails. Results open on Pixabay.</Text>
+          )}
+        </View>
+
         {/* Language Filters */}
         <View style={styles.filterGroup}>
           <Text style={styles.filterCaption}>LANGUAGE</Text>
@@ -475,6 +606,14 @@ export default function SearchScreen() {
               active={!language}
               onPress={() => {
                 setLanguage(undefined);
+                setPage(0);
+              }}
+            />
+            <Chip
+              label="Strict language"
+              active={strictLanguage}
+              onPress={() => {
+                setStrictLanguage((value) => !value);
                 setPage(0);
               }}
             />
@@ -569,9 +708,9 @@ export default function SearchScreen() {
               </View>
             </View>
 
-            {discoveryLoading || artistsLoading ? <DiscoverySkeleton /> : null}
+            {discoveryLoading ? <DiscoverySkeleton /> : null}
 
-            {!discoveryLoading && !artistsLoading && popularArtists.length > 0 ? (
+            {!discoveryLoading && displayPopularArtists.length > 0 ? (
               <View style={styles.section}>
                 <SectionHeader
                   title={language ? `Popular ${language} Artists` : 'Popular Artists'}
@@ -580,16 +719,21 @@ export default function SearchScreen() {
                   horizontal
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={styles.artistRow}>
-                  {popularArtists.map((artist) => (
+                  {displayPopularArtists.map((artist) => (
                     <Pressable
                       key={artist.id}
                       style={styles.artistCard}
                       onPress={() => chooseArtist(artist)}>
-                      <ArtistAvatar uri={artist.artworkUrl} />
-                      <Text style={styles.artistName} numberOfLines={1}>
+                      <ArtistAvatar
+                        uri={artistPortraits[artist.name.toLowerCase()] ?? artist.artworkUrl}
+                        name={artist.name}
+                      />
+                      <Text style={styles.artistName} numberOfLines={2}>
                         {artist.name}
                       </Text>
-                      <Text style={styles.sourceLabel}>Artist</Text>
+                      <Text style={styles.sourceLabel} numberOfLines={1}>
+                        {artist.genres[0] ?? 'Artist'}
+                      </Text>
                     </Pressable>
                   ))}
                 </ScrollView>
@@ -606,7 +750,7 @@ export default function SearchScreen() {
             ) : null}
 
             {!discoveryLoading &&
-            !popularArtists.length &&
+            !displayPopularArtists.length &&
             !newReleases.length &&
             !recentSearches.length &&
             !trendingSearches.length ? (
@@ -636,6 +780,17 @@ export default function SearchScreen() {
                 />
               </View>
             </View>
+
+            {currentPageMeta?.sourceStatus.length ? (
+              <View style={styles.sourceStatus}>
+                <Text style={styles.sourceStatusTitle}>Source check · received → unique</Text>
+                {currentPageMeta.sourceStatus.map((source) => (
+                  <Text key={source.source} style={source.error ? styles.sourceStatusError : styles.sourceStatusText}>
+                    {source.source}: {source.error ?? `${source.received} → ${source.unique}${source.hasMore ? ' · more available' : source.received === 0 ? ' · no matches' : ''}`}
+                  </Text>
+                ))}
+              </View>
+            ) : null}
 
             {error ? (
               <EmptyState
@@ -787,11 +942,13 @@ export default function SearchScreen() {
               </View>
             ) : null}
 
-            {!loading && activeListLength >= PAGE_SIZE ? (
+            {!loading && (category === 'songs'
+              ? Boolean(currentPageMeta && Object.keys(currentPageMeta.nextCursors).length > 0)
+              : activeListLength >= PAGE_SIZE) ? (
               <Pressable
                 style={styles.loadMore}
                 onPress={() => setPage((value) => value + 1)}>
-                <Text style={styles.loadMoreText}>Load more</Text>
+                <Text style={styles.loadMoreText}>Load more results</Text>
               </Pressable>
             ) : null}
           </View>
@@ -872,25 +1029,55 @@ function SortButton({
   );
 }
 
-function ArtistAvatar({ uri, small = false }: { uri?: string; small?: boolean }) {
-  return uri ? (
-    <Image
-      source={{ uri }}
-      contentFit="cover"
-      style={small ? styles.smallArtwork : styles.artistArtwork}
-      transition={180}
-    />
-  ) : (
+function ArtistAvatar({
+  uri,
+  name,
+  small = false,
+}: {
+  uri?: string;
+  name?: string;
+  small?: boolean;
+}) {
+  if (uri) {
+    return (
+      <Image
+        source={{ uri }}
+        contentFit="cover"
+        style={small ? styles.smallArtwork : styles.artistArtwork}
+        transition={180}
+      />
+    );
+  }
+  const initials = name
+    ? name
+        .replace(/\./g, ' ')
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() ?? '')
+        .join('')
+    : '';
+  return (
     <View
       style={[
         styles.artFallback,
         small ? styles.smallArtwork : styles.artistArtwork,
       ]}>
-      <Ionicons
-        name="musical-notes-outline"
-        size={small ? 20 : 26}
-        color={Colors.textMuted}
-      />
+      {initials ? (
+        <Text
+          style={[
+            styles.initialsText,
+            small && { fontSize: Typography.size.sm },
+          ]}>
+          {initials}
+        </Text>
+      ) : (
+        <Ionicons
+          name="musical-notes-outline"
+          size={small ? 20 : 26}
+          color={Colors.textMuted}
+        />
+      )}
     </View>
   );
 }
@@ -1029,6 +1216,63 @@ const styles = StyleSheet.create({
   section: {
     gap: Spacing.xs,
   },
+  modeDetail: {
+    color: Colors.textMuted,
+    fontFamily: Typography.font.regular,
+    fontSize: Typography.size.xs,
+  },
+  sourceStatus: {
+    gap: 3,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.card,
+  },
+  sourceStatusTitle: {
+    color: Colors.textSecondary,
+    fontFamily: Typography.font.semibold,
+    fontSize: Typography.size.xs,
+    marginBottom: 2,
+  },
+  sourceStatusText: {
+    color: Colors.textMuted,
+    fontFamily: Typography.font.regular,
+    fontSize: Typography.size.xs,
+  },
+  sourceStatusError: {
+    color: Colors.error,
+    fontFamily: Typography.font.medium,
+    fontSize: Typography.size.xs,
+  },
+  mediaRow: {
+    gap: Spacing.sm + 4,
+    paddingRight: Spacing.md,
+  },
+  mediaCard: {
+    width: 168,
+    gap: 5,
+  },
+  mediaImage: {
+    width: 168,
+    height: 112,
+    borderRadius: Radius.md,
+    backgroundColor: Colors.surfaceElevated,
+  },
+  mediaCredit: {
+    color: Colors.textSecondary,
+    fontFamily: Typography.font.semibold,
+    fontSize: Typography.size.xs,
+  },
+  mediaTags: {
+    color: Colors.textMuted,
+    fontFamily: Typography.font.regular,
+    fontSize: Typography.size.xs,
+  },
+  mediaHint: {
+    color: Colors.textMuted,
+    fontFamily: Typography.font.regular,
+    fontSize: Typography.size.xs,
+  },
   wrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1098,6 +1342,12 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.card,
     borderWidth: 1,
     borderColor: Colors.border,
+  },
+  initialsText: {
+    color: Colors.accent,
+    fontFamily: Typography.font.bold,
+    fontSize: 22,
+    letterSpacing: 1,
   },
   smallArtwork: {
     width: 52,

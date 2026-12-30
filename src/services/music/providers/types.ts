@@ -7,7 +7,8 @@ export const ISAI_GENRES = [
 ] as const;
 
 export type MusicLanguage = (typeof ISAI_LANGUAGES)[number];
-export type ProviderId = 'audius' | 'jamendo' | 'musicbrainz' | 'itunes' | 'supabase';
+export type ProviderId = 'audius' | 'jamendo' | 'musicbrainz' | 'itunes' | 'supabase' | (string & {});
+export type SearchMode = 'open' | 'federated' | 'local';
 export type CatalogCategory = 'songs' | 'artists' | 'albums' | 'playlists';
 
 export interface CatalogSong {
@@ -19,7 +20,7 @@ export interface CatalogSong {
   artistId?: string;
   albumTitle?: string;
   albumId?: string;
-  language?: MusicLanguage;
+  language?: string | null;
   durationSeconds?: number;
   artworkUrl?: string;
   externalUrl?: string;
@@ -28,6 +29,7 @@ export interface CatalogSong {
   attribution?: string;
   licenseUrl?: string;
   genre?: string;
+  metadataText?: string;
   releaseDate?: string;
   popularity?: number;
   isPlayable: boolean;
@@ -77,6 +79,7 @@ export interface CatalogSearchOptions {
   genre?: string;
   offset?: number;
   limit?: number;
+  strictLanguage?: boolean;
 }
 
 export interface ProviderSearchResult {
@@ -91,13 +94,56 @@ export interface ProviderFailure {
   message: string;
 }
 
+export interface SearchTrack {
+  id: string;
+  source: string;
+  providerId?: string;
+  title: string;
+  artist: string;
+  language: string | null;
+  duration: number | null;
+  streamUrl: string | null;
+  artworkUrl: string | null;
+  albumTitle?: string;
+  genre?: string;
+  releaseDate?: string;
+  popularity?: number;
+  playbackKind?: 'full' | 'preview';
+  metadataText?: string;
+}
+
+export interface SearchAdapterPage {
+  tracks: SearchTrack[];
+  nextCursor: string | null;
+  hasMore: boolean;
+  error?: string;
+}
+
+export interface SearchAdapter {
+  id: string;
+  modes: SearchMode[];
+  searchSongs(query: string, options: CatalogSearchOptions & { cursor?: string; strictLanguage?: boolean }): Promise<SearchAdapterPage>;
+}
+
+export interface ProviderSearchStatus {
+  source: string;
+  received: number;
+  unique: number;
+  hasMore: boolean;
+  error?: string;
+}
+
 export interface UnifiedSearchResult extends ProviderSearchResult {
   failures: ProviderFailure[];
+  normalizedTracks: SearchTrack[];
+  nextCursors: Record<string, string>;
+  sourceStatus: ProviderSearchStatus[];
 }
 
 export interface MusicProvider {
   id: ProviderId;
   searchSongs(query: string, options?: CatalogSearchOptions): Promise<CatalogSong[]>;
+  searchSongsPage?(query: string, options?: CatalogSearchOptions): Promise<{ items: CatalogSong[]; hasMore: boolean }>;
   searchArtists(query: string, options?: CatalogSearchOptions): Promise<CatalogArtist[]>;
   searchAlbums?(query: string, options?: CatalogSearchOptions): Promise<CatalogAlbum[]>;
   searchPlaylists?(query: string, options?: CatalogSearchOptions): Promise<CatalogPlaylist[]>;

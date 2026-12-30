@@ -6,7 +6,7 @@ type JamendoTrack = {
   id: string; name?: string; artist_name?: string; artist_id?: string; album_name?: string;
   album_id?: string; image?: string; album_image?: string; duration?: number;
   audio?: string; audiodownload_allowed?: boolean; license_ccurl?: string; shareurl?: string; releasedate?: string; rating?: number;
-  genre?: string;
+  genre?: string; language?: string | null; lang?: string | null;
 };
 type JamendoArtist = { id: string; name?: string; image?: string; website?: string };
 type JamendoEnvelope<T> = { results?: T[]; headers?: { status?: string; error_message?: string } };
@@ -17,7 +17,7 @@ function toSong(item: JamendoTrack, options: CatalogSearchOptions = {}): Catalog
     id: `jamendo:${item.id}`, provider: 'jamendo', providerId: item.id,
     title: item.name ?? 'Untitled', artistName: item.artist_name ?? 'Unknown artist',
     artistId: item.artist_id, albumTitle: item.album_name, albumId: item.album_id,
-    language: options.language, genre: item.genre, releaseDate: item.releasedate, popularity: item.rating, durationSeconds: item.duration, artworkUrl: item.album_image ?? item.image,
+    language: item.language ?? item.lang ?? null, genre: item.genre, releaseDate: item.releasedate, popularity: item.rating, durationSeconds: item.duration, artworkUrl: item.album_image ?? item.image,
     externalUrl: item.shareurl, playableAudioUrl: permittedByApi ? item.audio : undefined,
     playbackKind: permittedByApi ? 'full' : undefined, licenseUrl: item.license_ccurl,
     attribution: item.license_ccurl ? `Jamendo · ${item.license_ccurl}` : 'Jamendo',
@@ -37,10 +37,13 @@ async function call<T>(path: string, params: Record<string, string>) {
 export const jamendoProvider: MusicProvider = {
   id: 'jamendo',
   async searchSongs(query, options = {}) {
+    return (await this.searchSongsPage?.(query, options))?.items ?? [];
+  },
+  async searchSongsPage(query, options = {}) {
     const params: Record<string, string> = { search: options.language ? `${query} ${options.language}` : query, limit: String(options.limit ?? 20), offset: String(options.offset ?? 0), include: 'musicinfo', audioformat: 'mp32' };
     if (options.genre) params.tags = options.genre;
     const results = await call<JamendoTrack>('tracks', params);
-    return results.map((item) => toSong(item, options));
+    return { items: results.map((item) => toSong(item, options)), hasMore: results.length >= (options.limit ?? 20) };
   },
   async searchArtists(query, options = {}) {
     const results = await call<JamendoArtist>('artists', { namesearch: query, limit: String(options.limit ?? 20), offset: String(options.offset ?? 0) });

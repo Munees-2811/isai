@@ -142,6 +142,68 @@ export async function listSongs() {
   return data;
 }
 
+export async function searchCatalogueSongs(input: {
+  query: string;
+  language?: string;
+  genre?: string;
+  offset?: number;
+  limit?: number;
+  strictLanguage?: boolean;
+}) {
+  const client = requireClient();
+  const query = input.query.trim().replace(/[%_,()]/g, ' ');
+  if (!query) return { rows: [], hasMore: false };
+  const pattern = `%${query}%`;
+  const offset = Math.max(0, input.offset ?? 0);
+  const limit = Math.max(1, Math.min(input.limit ?? 20, 100));
+  const end = offset + limit;
+  const fetchCount = Math.min(end + 1, 1000);
+  if (offset >= 1000) return { rows: [], hasMore: false };
+
+  const artistResult = await client.from('artists').select('id').ilike('name', pattern).limit(100);
+  if (artistResult.error) throw artistResult.error;
+  let titleQuery = client.from('songs').select('*, artists(name), albums(title, artwork_url)').ilike('title', pattern);
+  if (input.language) {
+    titleQuery = input.strictLanguage
+      ? titleQuery.eq('language', input.language)
+      : titleQuery.or(`language.eq.${input.language},language.is.null,language.ilike.unknown`);
+  }
+  if (input.genre) titleQuery = titleQuery.ilike('genre', `%${input.genre}%`);
+  titleQuery = titleQuery.order('title').range(0, fetchCount - 1);
+
+  const artistIds = (artistResult.data ?? []).map((artist) => artist.id);
+  const queries = [titleQuery];
+  if (artistIds.length) {
+    let artistSongsQuery = client.from('songs').select('*, artists(name), albums(title, artwork_url)').in('artist_id', artistIds);
+    if (input.language) {
+      artistSongsQuery = input.strictLanguage
+        ? artistSongsQuery.eq('language', input.language)
+        : artistSongsQuery.or(`language.eq.${input.language},language.is.null,language.ilike.unknown`);
+    }
+    if (input.genre) artistSongsQuery = artistSongsQuery.ilike('genre', `%${input.genre}%`);
+    queries.push(artistSongsQuery.order('title').range(0, fetchCount - 1));
+  }
+  const settled = await Promise.allSettled(queries);
+  const rows: Record<string, unknown>[] = [];
+  const failures: string[] = [];
+  for (const result of settled) {
+    if (result.status === 'rejected') {
+      failures.push(String(result.reason));
+      continue;
+    }
+    if (result.value.error) {
+      failures.push(result.value.error.message);
+      continue;
+    }
+    const found = (result.value.data ?? []) as Record<string, unknown>[];
+    rows.push(...found);
+  }
+  if (!rows.length && failures.length) throw new Error(failures.join('; '));
+  const unique = [...new Map(rows.map((row) => [String(row.id), row])).values()];
+  unique.sort((a, b) => String(a.title ?? '').localeCompare(String(b.title ?? '')));
+  return { rows: unique.slice(offset, end), hasMore: unique.length > end };
+}
+
 export async function listArtists() {
   const client = requireClient();
   const { data, error } = await client.from('artists').select('*').order('name');

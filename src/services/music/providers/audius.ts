@@ -21,10 +21,66 @@ function audiusGenre(genre?: string) {
 
 type AudiusEnvelope<T> = { data?: T };
 type AudiusTrack = {
-  id: string; title?: string; user?: { id?: string; name?: string; handle?: string; profile_picture?: { '150x150'?: string; '480x480'?: string } };
+  id: string; title?: string; description?: string; tags?: string; mood?: string; language?: string | null;
+  user?: { id?: string; name?: string; handle?: string; profile_picture?: { '150x150'?: string; '480x480'?: string } };
   album_name?: string; duration?: number; artwork?: { '150x150'?: string; '480x480'?: string; '1000x1000'?: string };
   permalink?: string; genre?: string; is_stream_gated?: boolean; is_downloadable?: boolean; play_count?: number; release_date?: string;
 };
+
+const LANGUAGE_MATCHERS: Record<string, { script?: RegExp; terms: string[] }> = {
+  Tamil: {
+    script: /[\u0B80-\u0BFF]/,
+    terms: ['tamil', 'tamizh', 'kollywood', 'chennai', 'madras', 'anirudh', 'ilaiyaraaja', 'ilayaraja', 'ar rahman', 'a.r. rahman', 'yuvan', 'harris jayaraj', 'santhosh narayanan', 'gv prakash', 'deva', 'vidyasagar', 'imman', 'vijay antony', 'thala', 'thalapathy', 'kuthu', 'gaana', 'carnatic'],
+  },
+  Telugu: {
+    script: /[\u0C00-\u0C7F]/,
+    terms: ['telugu', 'tollywood', 'hyderabad', 'thaman', 'devi sri prasad', 'dsp', 'keeravani', 'anirudh', 'sid sriram', 'mickey j meyer'],
+  },
+  Malayalam: {
+    script: /[\u0D00-\u0D7F]/,
+    terms: ['malayalam', 'mollywood', 'kerala', 'kochi', 'sushin shyam', 'shaan rahman', 'gopi sundar', 'hesham', 'jakes bejoy'],
+  },
+  Kannada: {
+    script: /[\u0C80-\u0CFF]/,
+    terms: ['kannada', 'sandalwood', 'bengaluru', 'bangalore', 'charan raj', 'ravi basrur', 'arjun janya', 'raghu dixit'],
+  },
+  Hindi: {
+    script: /[\u0900-\u097F]/,
+    terms: ['hindi', 'bollywood', 'arijit', 'pritam', 'shreya ghoshal', 'sonu nigam', 'atif aslam', 'ar rahman', 'jubin', 'darshan raval', 'vishal-shekhar', 'amit trivedi', 'desi', 'mumbai'],
+  },
+  Punjabi: {
+    script: /[\u0A00-\u0A7F]/,
+    terms: ['punjabi', 'punjab', 'bhangra', 'diljit', 'karan aujla', 'ap dhillon', 'sidhu moose', 'shubh', 'guru randhawa', 'ammy virk'],
+  },
+  Bengali: {
+    script: /[\u0980-\u09FF]/,
+    terms: ['bengali', 'bangla', 'kolkata', 'rabindra', 'anupam roy', 'arijit'],
+  },
+};
+
+function matchesLanguage(row: AudiusTrack, language?: string): boolean {
+  if (!language || language === 'English') return true;
+  const matcher = LANGUAGE_MATCHERS[language];
+  if (!matcher) return true;
+  const haystack = [
+    row.title,
+    row.description,
+    row.tags,
+    row.mood,
+    row.album_name,
+    row.genre,
+    row.user?.name,
+    row.user?.handle,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  if (matcher.script?.test(haystack)) return true;
+  const lower = haystack.toLowerCase();
+  return matcher.terms.some((term) => {
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`\\b${escaped}\\b`, 'i').test(lower);
+  });
+}
 type AudiusUser = { id: string; name?: string; handle?: string; follower_count?: number; profile_picture?: { '480x480'?: string } };
 type AudiusPlaylist = { id: string; playlist_name?: string; description?: string; is_album?: boolean; permalink?: string; artwork?: AudiusTrack['artwork']; user?: AudiusUser; tracks?: AudiusTrack[]; release_date?: string; total_play_count?: number; favorite_count?: number };
 
@@ -50,8 +106,10 @@ function toSong(row: AudiusTrack, options: CatalogSearchOptions = {}): CatalogSo
   return {
     id: `audius:${row.id}`, provider: 'audius', providerId: row.id,
     title: row.title ?? 'Untitled', artistName: row.user?.name ?? row.user?.handle ?? 'Unknown artist',
-    artistId: row.user?.id, albumTitle: row.album_name, language: options.language,
-    genre: row.genre, releaseDate: row.release_date, popularity: row.play_count,
+    artistId: row.user?.id, albumTitle: row.album_name,
+    language: row.language ?? (options.language && matchesLanguage(row, options.language) ? options.language : null),
+    genre: row.genre, metadataText: [row.description, row.tags, row.mood].filter(Boolean).join(' '),
+    releaseDate: row.release_date, popularity: row.play_count,
     durationSeconds: row.duration, artworkUrl: row.artwork?.['1000x1000'] ?? row.artwork?.['480x480'] ?? row.artwork?.['150x150'],
     externalUrl: row.permalink ? `https://audius.co${row.permalink}` : undefined,
     playableAudioUrl: gated ? undefined : streamUrl(row.id),
@@ -66,11 +124,25 @@ function toArtist(row: AudiusUser): CatalogArtist {
 export const audiusProvider: MusicProvider = {
   id: 'audius',
   async searchSongs(query, options = {}) {
+    return (await this.searchSongsPage?.(query, options))?.items ?? [];
+  },
+  async searchSongsPage(query, options = {}) {
     const providerGenre = audiusGenre(options.genre);
     const terms = [query, options.language, providerGenre ? undefined : options.genre].filter(Boolean);
     const url = `${API}/tracks/search?${baseParams(terms.join(' '), { ...options, genre: providerGenre })}`;
     const result = await requestJson<AudiusEnvelope<AudiusTrack[]>>(url);
-    return (result.data ?? []).map((row) => toSong(row, options));
+    const rows = result.data ?? [];
+    return {
+      items: rows
+      .filter((row) => {
+        if (!options.language) return true;
+        const statedLanguage = row.language?.trim().toLocaleLowerCase();
+        if (statedLanguage && statedLanguage !== 'unknown') return statedLanguage === options.language.toLocaleLowerCase();
+        return !options.strictLanguage || matchesLanguage(row, options.language);
+      })
+      .map((row) => toSong(row, options)),
+      hasMore: rows.length >= (options.limit ?? 20),
+    };
   },
   async searchArtists(query, options = {}) {
     const result = await requestJson<AudiusEnvelope<AudiusUser[]>>(`${API}/users/search?${baseParams(query, options)}`);
@@ -110,6 +182,7 @@ export const audiusProvider: MusicProvider = {
       byId.set(artist.id, artist);
     }
     for (const track of tracksResult.data ?? []) {
+      if (!matchesLanguage(track, language)) continue;
       const user = track.user;
       if (!user?.id || byId.has(`audius:${user.id}`)) continue;
       byId.set(`audius:${user.id}`, {

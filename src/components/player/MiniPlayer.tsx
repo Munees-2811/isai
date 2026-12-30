@@ -25,6 +25,7 @@ export function MiniPlayer() {
     isBuffering,
     togglePlayPause,
     playNext,
+    dismissPlayer,
   } = usePlayer();
 
   const scale = useSharedValue(1);
@@ -98,6 +99,16 @@ export function MiniPlayer() {
             accessibilityLabel="Next track">
             <Ionicons name="play-skip-forward" size={21} color={Colors.textPrimary} />
           </Pressable>
+          <Pressable
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+              dismissPlayer();
+            }}
+            hitSlop={10}
+            style={styles.closeBtn}
+            accessibilityLabel="Close mini player">
+            <Ionicons name="close" size={20} color={Colors.textSecondary} />
+          </Pressable>
         </View>
       </View>
 
@@ -164,8 +175,14 @@ const styles = StyleSheet.create({
   controls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm + 4,
+    gap: Spacing.sm + 2,
     paddingRight: Spacing.xs,
+  },
+  closeBtn: {
+    width: 28,
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   playBtn: {
     width: 36,

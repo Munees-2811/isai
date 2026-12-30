@@ -28,6 +28,7 @@ export {
   listMyRecentlyPlayedTracks,
   playlistItemToTrack,
   listSongs,
+  searchCatalogueSongs,
   recordMyListening,
   removeSongFromMyPlaylist,
   removeMyPlaylistItem,
